@@ -1,0 +1,38 @@
+package com.essa.ticket_management.ticket.infrastructure.persistence;
+
+import com.essa.ticket_management.ticket.domain.Ticket;
+import org.springframework.data.jpa.repository.*;
+import java.util.Optional;
+import java.util.List;
+import com.essa.ticket_management.ticket.domain.*;
+public interface TicketRepository extends JpaRepository<Ticket,Long>, JpaSpecificationExecutor<Ticket> {
+    @EntityGraph(attributePaths={"createdBy","assignedTo"})
+    @Query("select t from Ticket t where t.id=:id")
+    Optional<Ticket> findDetailedById(Long id);
+
+    @Query("""
+        select t.status, count(t) from Ticket t
+        where (:search is null or lower(t.title) like lower(concat('%', :search, '%'))
+               or lower(t.description) like lower(concat('%', :search, '%')))
+          and (:status is null or t.status = :status)
+          and (:priority is null or t.priority = :priority)
+          and (:assignedTo is null or t.assignedTo.id = :assignedTo)
+          and (:createdBy is null or t.createdBy.id = :createdBy)
+        group by t.status
+        """)
+    List<Object[]> countGroupedByStatus(String search, TicketStatus status, TicketPriority priority,
+                                         Long assignedTo, Long createdBy);
+
+    @Query("""
+        select t.priority, count(t) from Ticket t
+        where (:search is null or lower(t.title) like lower(concat('%', :search, '%'))
+               or lower(t.description) like lower(concat('%', :search, '%')))
+          and (:status is null or t.status = :status)
+          and (:priority is null or t.priority = :priority)
+          and (:assignedTo is null or t.assignedTo.id = :assignedTo)
+          and (:createdBy is null or t.createdBy.id = :createdBy)
+        group by t.priority
+        """)
+    List<Object[]> countGroupedByPriority(String search, TicketStatus status, TicketPriority priority,
+                                           Long assignedTo, Long createdBy);
+}
