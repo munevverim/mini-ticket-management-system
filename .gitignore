@@ -1,6 +1,12 @@
-HELP.md
-.env
-target/
+backend/HELP.md
+/.env
+backend/.env
+backend/target/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env*
+!frontend/.env.example
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -32,13 +38,11 @@ build/
 
 ### VS Code ###
 .vscode/
-target/
 .idea/
 *.iml
 
-.env
-.env.*
-!.env.example
+backend/.env.*
+!backend/.env.example
 
 logs/
 *.log

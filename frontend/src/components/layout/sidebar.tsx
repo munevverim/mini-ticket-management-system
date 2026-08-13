@@ -1,0 +1,11 @@
+"use client";
+import Link from "next/link"; import { usePathname } from "next/navigation";
+import { BarChart3, CirclePlus, LayoutDashboard, Settings, Ticket, UserRound, Users, X } from "lucide-react";
+import { BrandLogo } from "@/components/brand/brand-logo";
+
+const groups=[{label:"TALEPLER",items:[{href:"/dashboard",label:"Gösterge Paneli",icon:LayoutDashboard},{href:"/tickets",label:"Tüm Talepler",icon:Ticket},{href:"/tickets/mine",label:"Taleplerim",icon:UserRound},{href:"/tickets/new",label:"Yeni Talep",icon:CirclePlus}]},{label:"YÖNETİM",items:[{href:"/users",label:"Kullanıcılar",icon:Users},{href:"/reports",label:"Raporlar",icon:BarChart3}]},{label:"SİSTEM",items:[{href:"/settings",label:"Ayarlar",icon:Settings}]}];
+export function Sidebar({open,onClose}:{open:boolean;onClose:()=>void}){const pathname=usePathname();return <><button aria-label="Menüyü kapat" onClick={onClose} className={`fixed inset-0 z-30 bg-slate-950/50 lg:hidden ${open?"block":"hidden"}`}/><aside className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-[#061a31] px-4 py-6 shadow-2xl transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open?"translate-x-0":"-translate-x-full"}`}>
+ <div className="flex items-center justify-between px-2"><BrandLogo/><button onClick={onClose} className="text-slate-300 lg:hidden"><X/></button></div>
+ <nav className="mt-9 flex-1 space-y-7 overflow-y-auto">{groups.map(g=><section key={g.label}><p className="px-4 text-xs font-semibold tracking-wide text-slate-400">{g.label}</p><div className="mt-2 space-y-1">{g.items.map(i=>{const active=pathname===i.href;const Icon=i.icon;return <Link onClick={onClose} key={i.href} href={i.href} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium ${active?"bg-blue-600 text-white shadow-lg shadow-blue-950/40":"text-slate-200 hover:bg-white/8"}`}><Icon size={20}/>{i.label}</Link>})}</div></section>)}</nav>
+ <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-white"><div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-full bg-blue-600 font-semibold">AY</span><div><p className="font-semibold">Ahmet Yılmaz</p><p className="text-xs text-slate-400">Yönetici</p></div></div></div>
+ </aside></>}

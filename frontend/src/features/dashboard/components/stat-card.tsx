@@ -1,0 +1,3 @@
+import type { LucideIcon } from "lucide-react";
+const tones={blue:"bg-blue-600",green:"bg-emerald-600",amber:"bg-amber-500",red:"bg-red-500"};
+export function StatCard({title,value,icon:Icon,tone}:{title:string;value:string|number;icon:LucideIcon;tone:keyof typeof tones}){return <article className="flex items-center gap-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><span className={`grid size-14 shrink-0 place-items-center rounded-xl text-white ${tones[tone]}`}><Icon size={27}/></span><div><p className="text-sm font-medium text-slate-500">{title}</p><p className="mt-1 text-3xl font-bold text-slate-900">{value}</p></div></article>}
