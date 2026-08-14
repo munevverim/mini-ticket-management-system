@@ -4,21 +4,28 @@ import com.essa.ticket_management.comment.api.dto.*;
 import com.essa.ticket_management.comment.domain.Comment;
 import com.essa.ticket_management.comment.infrastructure.persistence.CommentRepository;
 import com.essa.ticket_management.comment.mapper.CommentMapper;
-import com.essa.ticket_management.ticket.application.CurrentUserProvider;
+import com.essa.ticket_management.notification.application.NotificationService;
+import com.essa.ticket_management.ticket.application.*;
 import com.essa.ticket_management.ticket.application.exception.TicketNotFoundException;
 import com.essa.ticket_management.ticket.infrastructure.persistence.TicketRepository;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 @Service @RequiredArgsConstructor
 public class CommentCommandService {
+    private static final Logger log=LoggerFactory.getLogger(CommentCommandService.class);
     private final CommentRepository comments; private final TicketRepository tickets;
     private final CurrentUserProvider currentUserProvider; private final CommentMapper mapper;
+    private final TicketAccessPolicy accessPolicy; private final NotificationService notificationService;
     @Transactional
     public CommentResponse create(Long ticketId,CreateCommentRequest request){
         var ticket=tickets.findDetailedById(ticketId).orElseThrow(()->new TicketNotFoundException(ticketId));
-        ticket.ensureEditable();
-        var comment=comments.save(new Comment(ticket,currentUserProvider.get(),request.message().trim()));
+        var actor=currentUserProvider.get(); accessPolicy.requireComment(ticket,actor);
+        var comment=comments.save(new Comment(ticket,actor,request.message().trim()));
+        notificationService.commentAdded(ticket,actor);
+        log.info("Comment created. commentId={}, ticketId={}, actorId={}",comment.getId(),ticketId,actor.getId());
         return mapper.toResponse(comment);
     }
 }

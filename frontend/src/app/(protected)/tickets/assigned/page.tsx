@@ -1,0 +1,2 @@
+import Link from "next/link";import {TicketList} from "@/features/tickets/components/ticket-list";import {PageHeading} from "@/features/tickets/components/ticket-ui";
+export default function AssignedTicketsPage(){return <div className="mx-auto max-w-[1400px]"><PageHeading title="Bana Atanan Talepler" description="Sorumluluğunuza atanan talepler" action={<Link href="/tickets/mine" className="rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold">Oluşturduğum Talepler</Link>}/><TicketList mode="assigned"/></div>}

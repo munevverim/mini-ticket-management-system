@@ -3,6 +3,7 @@ package com.essa.ticket_management.auth.api.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import com.essa.ticket_management.auth.validation.StrongPassword;
 
 public record RegisterRequest(
 
@@ -29,11 +30,7 @@ public record RegisterRequest(
         String email,
 
         @NotBlank(message = "{validation.auth.password.required}")
-        @Size(
-                min = 8,
-                max = 128,
-                message = "{validation.auth.password.size}"
-        )
+        @StrongPassword
         String password
 
 ) {

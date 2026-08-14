@@ -3,6 +3,11 @@ package com.essa.ticket_management.user.api;
 import com.essa.ticket_management.shared.api.PageResponse;
 import com.essa.ticket_management.user.api.dto.UserResponse;
 import com.essa.ticket_management.user.application.UserQueryService;
+import com.essa.ticket_management.user.application.UserCommandService;
+import com.essa.ticket_management.user.api.dto.UpdateProfileRequest;
+import com.essa.ticket_management.user.api.dto.UpdateUserRoleRequest;
+import jakarta.validation.Valid;
+import com.essa.ticket_management.ticket.application.CurrentUserProvider;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
@@ -15,6 +20,21 @@ import org.springframework.web.bind.annotation.*;
 @Validated
 public class UserController {
     private final UserQueryService userQueryService;
+    private final CurrentUserProvider currentUserProvider;
+    private final UserCommandService userCommandService;
+
+    @GetMapping("/me")
+    public UserResponse getCurrentUser() {
+        return userQueryService.getCurrentUser(currentUserProvider.get());
+    }
+
+    @PatchMapping("/me")
+    public UserResponse updateCurrentUser(@Valid @RequestBody UpdateProfileRequest request) { return userCommandService.updateProfile(currentUserProvider.get(),request); }
+
+    @PatchMapping("/{id}/role")
+    public UserResponse updateUserRole(@PathVariable @Positive Long id, @Valid @RequestBody UpdateUserRoleRequest request) {
+        return userCommandService.changeRole(id, request, currentUserProvider.get());
+    }
 
     @GetMapping
     public PageResponse<UserResponse> getUsers(

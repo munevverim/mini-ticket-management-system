@@ -15,10 +15,21 @@
   --font-mono: var(--font-geist-mono);
 }
 
+* { box-sizing: border-box; }
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, sans-serif;
 }
+.dark { color-scheme: dark; --background:#07111f; --foreground:#e5edf7; --border:#263449; }
+.dark body,.dark .bg-\[\#f5f7fb\] { background:#07111f!important;color:#e5edf7; }
+.dark .bg-white,.dark .bg-white\/95 { background-color:#101c2d!important;color:#e5edf7; }
+.dark .bg-slate-50 { background-color:#172438!important; }
+.dark .border-slate-200,.dark .border-slate-100 { border-color:#2a3950!important; }
+.dark .text-slate-900,.dark .text-slate-700,.dark .text-slate-600 { color:#dce6f3!important; }
+.dark .text-slate-500,.dark .text-slate-400 { color:#94a3b8!important; }
+.dark input,.dark select,.dark textarea { background:#172438;color:#e5edf7;border-color:#34445c; }
 
-button, a, input { transition: border-color .2s, background-color .2s, color .2s, box-shadow .2s; }
+button, a, input, select, textarea { transition: border-color .2s, background-color .2s, color .2s, box-shadow .2s; }
+button, select { cursor: pointer; }

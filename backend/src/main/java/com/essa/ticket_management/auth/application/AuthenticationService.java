@@ -7,6 +7,8 @@ import com.essa.ticket_management.user.infrastructure.persistence.UserRepository
 import com.essa.ticket_management.user.domain.User;
 import com.essa.ticket_management.user.domain.Role;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ import java.util.Locale;
 @Service
 @RequiredArgsConstructor
 public class AuthenticationService {
+    private static final Logger log = LoggerFactory.getLogger(AuthenticationService.class);
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
@@ -31,6 +34,7 @@ public class AuthenticationService {
         try {
             User user = userRepository.save(new User(request.name().trim(), request.surname().trim(), email,
                     passwordEncoder.encode(request.password()), Role.USER));
+            log.info("User registered. userId={}, role={}", user.getId(), user.getRole());
             return new RegisterResponse(user.getId(), user.getName(), user.getSurname(), user.getEmail(), user.getRole());
         } catch (DataIntegrityViolationException exception) {
             throw new EmailAlreadyExistsException();
@@ -41,13 +45,18 @@ public class AuthenticationService {
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.email()))
                 .orElseThrow(InvalidCredentialsException::new);
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) throw new InvalidCredentialsException();
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            log.warn("Login rejected. reason=invalid_credentials");
+            throw new InvalidCredentialsException();
+        }
+        log.info("User authenticated. userId={}, role={}", user.getId(), user.getRole());
         return tokens(user, refreshTokenService.issue(user).value());
     }
 
     @Transactional
     public AuthResponse refresh(String refreshToken) {
         var rotated = refreshTokenService.rotate(refreshToken);
+        log.debug("Access token refreshed. userId={}", rotated.user().getId());
         return tokens(rotated.user(), rotated.value());
     }
 
@@ -64,6 +73,7 @@ public class AuthenticationService {
         // Redis is deliberately updated after the database commit. Its failure
         // must never restore an already revoked refresh token.
         tokenRevocationService.revoke(claims);
+        log.info("User logged out. userId={}", claims.userId());
     }
 
     private AuthResponse tokens(User user, String refreshToken) {

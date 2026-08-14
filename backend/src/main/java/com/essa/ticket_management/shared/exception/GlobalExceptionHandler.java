@@ -2,8 +2,8 @@ package com.essa.ticket_management.shared.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
@@ -22,8 +22,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class GlobalExceptionHandler {
 
-    private static final Logger log =
-            LogManager.getLogger(GlobalExceptionHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private final MessageSource messageSource;
 
@@ -34,6 +33,14 @@ public class GlobalExceptionHandler {
     ) {
 
         ErrorCode errorCode = exception.getErrorCode();
+
+        if (errorCode.getStatus() == HttpStatus.UNAUTHORIZED || errorCode.getStatus() == HttpStatus.FORBIDDEN) {
+            log.warn("API request rejected. code={}, status={}, path={}",
+                    errorCode.getCode(), errorCode.getStatus().value(), request.getRequestURI());
+        } else {
+            log.debug("API request failed. code={}, status={}, path={}",
+                    errorCode.getCode(), errorCode.getStatus().value(), request.getRequestURI());
+        }
 
         String message = messageSource.getMessage(
                 exception.getMessageKey(),
@@ -59,6 +66,9 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException exception,
             HttpServletRequest request
     ) {
+
+        log.debug("Request validation failed. path={}, errorCount={}",
+                request.getRequestURI(), exception.getBindingResult().getErrorCount());
 
         Map<String, String> errors = new LinkedHashMap<>();
 
@@ -95,6 +105,8 @@ public class GlobalExceptionHandler {
             ConstraintViolationException exception,
             HttpServletRequest request
     ) {
+        log.debug("Constraint validation failed. path={}, errorCount={}",
+                request.getRequestURI(), exception.getConstraintViolations().size());
         Map<String, String> errors = new LinkedHashMap<>();
         exception.getConstraintViolations().forEach(violation ->
                 errors.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));

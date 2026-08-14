@@ -12,16 +12,16 @@ public final class TicketSpecifications {
                 relatedId("assignedTo", f.assignedTo()), relatedId("createdBy", f.createdBy()));
     }
     private static Specification<Ticket> containsText(String search) {
-        if (search == null || search.isBlank()) return null;
+        if (search == null || search.isBlank()) return Specification.unrestricted();
         String pattern = "%" + search.trim().toLowerCase(java.util.Locale.ROOT) + "%";
         return (root, query, cb) -> cb.or(
                 cb.like(cb.lower(root.get("title")), pattern),
                 cb.like(cb.lower(root.get("description")), pattern));
     }
     private static Specification<Ticket> equal(String field,Object value) {
-        return value == null ? null : (root,q,cb)->cb.equal(root.get(field),value);
+        return value == null ? Specification.unrestricted() : (root,q,cb)->cb.equal(root.get(field),value);
     }
     private static Specification<Ticket> relatedId(String field,Long id) {
-        return id == null ? null : (root,q,cb)->cb.equal(root.get(field).get("id"),id);
+        return id == null ? Specification.unrestricted() : (root,q,cb)->cb.equal(root.get(field).get("id"),id);
     }
 }

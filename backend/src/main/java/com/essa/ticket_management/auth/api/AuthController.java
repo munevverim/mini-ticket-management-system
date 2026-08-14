@@ -13,6 +13,7 @@ import com.essa.ticket_management.auth.application.exception.AccessTokenInvalidE
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthenticationService authenticationService;
+    private final com.essa.ticket_management.auth.application.PasswordResetService passwordResetService;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -28,6 +29,14 @@ public class AuthController {
     public AuthResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return authenticationService.refresh(request.refreshToken());
     }
+
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) { passwordResetService.request(request.email()); }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) { passwordResetService.reset(request.token(),request.password()); }
 
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)

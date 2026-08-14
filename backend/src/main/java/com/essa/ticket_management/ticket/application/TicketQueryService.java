@@ -7,6 +7,7 @@ import com.essa.ticket_management.ticket.infrastructure.persistence.*;
 import com.essa.ticket_management.ticket.mapper.TicketMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.essa.ticket_management.ticket.domain.*;
@@ -25,15 +26,17 @@ public class TicketQueryService {
 
     @Transactional(readOnly=true)
     public TicketStatisticsResponse getStatistics(TicketFilter filter) {
+        Specification<Ticket> base = TicketSpecifications.from(filter);
         Map<TicketStatus, Long> byStatus = new EnumMap<>(TicketStatus.class);
-        for (TicketStatus status : TicketStatus.values()) byStatus.put(status, 0L);
+        for (TicketStatus status : TicketStatus.values()) {
+            byStatus.put(status, tickets.count(base.and(
+                    (root, query, cb) -> cb.equal(root.get("status"), status))));
+        }
         Map<TicketPriority, Long> priorityCounts = new EnumMap<>(TicketPriority.class);
-        for (TicketPriority priority : TicketPriority.values()) priorityCounts.put(priority, 0L);
-        String search = filter.search() == null || filter.search().isBlank() ? null : filter.search().trim();
-        tickets.countGroupedByStatus(search, filter.status(), filter.priority(), filter.assignedTo(), filter.createdBy())
-                .forEach(row -> byStatus.put((TicketStatus) row[0], (Long) row[1]));
-        tickets.countGroupedByPriority(search, filter.status(), filter.priority(), filter.assignedTo(), filter.createdBy())
-                .forEach(row -> priorityCounts.put((TicketPriority) row[0], (Long) row[1]));
+        for (TicketPriority priority : TicketPriority.values()) {
+            priorityCounts.put(priority, tickets.count(base.and(
+                    (root, query, cb) -> cb.equal(root.get("priority"), priority))));
+        }
         long total = byStatus.values().stream().mapToLong(Long::longValue).sum();
 
         Map<TicketPriority, TicketStatisticsResponse.PriorityStatistics> byPriority =

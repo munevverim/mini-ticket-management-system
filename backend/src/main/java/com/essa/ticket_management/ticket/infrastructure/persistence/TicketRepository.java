@@ -2,6 +2,7 @@ package com.essa.ticket_management.ticket.infrastructure.persistence;
 
 import com.essa.ticket_management.ticket.domain.Ticket;
 import org.springframework.data.jpa.repository.*;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.List;
 import com.essa.ticket_management.ticket.domain.*;
@@ -9,6 +10,11 @@ public interface TicketRepository extends JpaRepository<Ticket,Long>, JpaSpecifi
     @EntityGraph(attributePaths={"createdBy","assignedTo"})
     @Query("select t from Ticket t where t.id=:id")
     Optional<Ticket> findDetailedById(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths={"createdBy","assignedTo"})
+    @Query("select t from Ticket t where t.id=:id")
+    Optional<Ticket> findDetailedByIdForUpdate(Long id);
 
     @Query("""
         select t.status, count(t) from Ticket t

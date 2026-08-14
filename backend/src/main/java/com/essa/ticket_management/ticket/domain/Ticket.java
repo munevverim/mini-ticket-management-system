@@ -11,6 +11,10 @@ import lombok.*;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Ticket extends BaseEntity {
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
     @Column(nullable = false, length = 200)
     private String title;
     @Column(nullable = false, columnDefinition = "TEXT")
@@ -48,7 +52,7 @@ public class Ticket extends BaseEntity {
     public void changeStatus(TicketStatus target) {
         ensureEditable();
         if (!status.canTransitionTo(target)) throw new InvalidTicketStatusTransitionException(status, target);
-        if (target == TicketStatus.CLOSED && assignedTo == null) throw new TicketAssignmentRequiredException(getId());
+        if (assignedTo == null) throw new TicketAssignmentRequiredException(getId());
         status = target;
     }
 

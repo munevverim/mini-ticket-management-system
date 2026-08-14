@@ -26,9 +26,31 @@ spring:
       repositories:
         enabled: false
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:ticket_user}
+    password: ${RABBITMQ_PASSWORD:ticket_password}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+
 app:
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  resend:
+    api-key: ${RESEND_API_KEY:}
+    from: ${RESEND_FROM:TicketFlow <onboarding@resend.dev>}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  rabbitmq:
+    stomp-port: ${RABBITMQ_STOMP_PORT:61613}
+  outbox:
+    interval: ${OUTBOX_INTERVAL:1000}
 
 security:
 
@@ -37,3 +59,19 @@ security:
     issuer: ticket-management-api
     access-token-expiration: 15m
     refresh-token-expiration: 14d
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    display-request-duration: true
+    doc-expansion: none
+    operations-sorter: method
+    tags-sorter: alpha
+    persist-authorization: true
+
+logging:
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.essa.ticket_management: ${LOG_LEVEL_APP:INFO}

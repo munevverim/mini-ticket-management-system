@@ -1,0 +1,1 @@
+package com.essa.ticket_management.auth.api.dto; import com.essa.ticket_management.auth.validation.StrongPassword; import jakarta.validation.constraints.NotBlank; public record ResetPasswordRequest(@NotBlank String token,@StrongPassword String password){}

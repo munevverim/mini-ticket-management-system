@@ -12,3 +12,5 @@ export async function register(input: RegisterInput) {
   const { data } = await apiClient.post("/auth/register", { name: input.name, surname: input.surname, email: input.email, password: input.password });
   return data;
 }
+export async function forgotPassword(email:string){await apiClient.post("/auth/forgot-password",{email})}
+export async function resetPassword(token:string,password:string){await apiClient.post("/auth/reset-password",{token,password})}

@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.List;
+import org.springframework.data.jpa.domain.Specification;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -23,10 +22,8 @@ class TicketQueryServiceTest {
     @Test
     void returnsDashboardStatisticsWithZeroFilledGroupsAndPercentages() {
         TicketFilter filter = new TicketFilter(null, null, null, null, null);
-        when(tickets.countGroupedByStatus(null,null,null,null,null)).thenReturn(List.of(
-                new Object[]{TicketStatus.OPEN, 3L}, new Object[]{TicketStatus.IN_PROGRESS, 1L}));
-        when(tickets.countGroupedByPriority(null,null,null,null,null)).thenReturn(List.of(
-                new Object[]{TicketPriority.HIGH, 1L}, new Object[]{TicketPriority.MEDIUM, 3L}));
+        when(tickets.count(any(Specification.class)))
+                .thenReturn(3L, 1L, 0L, 0L, 0L, 3L, 1L, 0L);
 
         var result = service.getStatistics(filter);
 
@@ -37,10 +34,9 @@ class TicketQueryServiceTest {
     }
 
     @Test
-    void normalizesBlankSearchBeforeStatisticsQuery() {
+    void returnsZeroStatisticsForBlankSearchWithoutMatches() {
         TicketFilter filter = new TicketFilter("   ", TicketStatus.OPEN, null, null, null);
-        when(tickets.countGroupedByStatus(null,TicketStatus.OPEN,null,null,null)).thenReturn(List.of());
-        when(tickets.countGroupedByPriority(null,TicketStatus.OPEN,null,null,null)).thenReturn(List.of());
+        when(tickets.count(any(Specification.class))).thenReturn(0L);
 
         assertEquals(0, service.getStatistics(filter).total());
     }

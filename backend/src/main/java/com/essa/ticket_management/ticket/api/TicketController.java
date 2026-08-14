@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 public class TicketController {
     private final TicketCommandService commands;
     private final TicketQueryService queries;
+    private final CurrentUserProvider currentUserProvider;
     @GetMapping
     public PageResponse<TicketResponse> list(@RequestParam(required=false) String search,
             @RequestParam(required=false) TicketStatus status,
@@ -25,6 +26,16 @@ public class TicketController {
             @RequestParam(required=false) @Positive Long createdBy,@RequestParam(defaultValue="0") @Min(0) int page,
             @RequestParam(defaultValue="20") @Min(1) @Max(100) int size){
         return queries.getTickets(new TicketFilter(search,status,priority,assignedTo,createdBy),PageRequest.of(page,size,Sort.by(Sort.Direction.DESC,"createdAt")));
+    }
+    @GetMapping("/mine/created")
+    public PageResponse<TicketResponse> createdByMe(@RequestParam(required=false) String search,
+            @RequestParam(defaultValue="0") @Min(0) int page,@RequestParam(defaultValue="20") @Min(1) @Max(100) int size){
+        return queries.getTickets(new TicketFilter(search,null,null,null,currentUserProvider.get().getId()),PageRequest.of(page,size,Sort.by(Sort.Direction.DESC,"createdAt")));
+    }
+    @GetMapping("/mine/assigned")
+    public PageResponse<TicketResponse> assignedToMe(@RequestParam(required=false) String search,
+            @RequestParam(defaultValue="0") @Min(0) int page,@RequestParam(defaultValue="20") @Min(1) @Max(100) int size){
+        return queries.getTickets(new TicketFilter(search,null,null,currentUserProvider.get().getId(),null),PageRequest.of(page,size,Sort.by(Sort.Direction.DESC,"createdAt")));
     }
     @GetMapping("/statistics")
     public TicketStatisticsResponse statistics(@RequestParam(required=false) String search,

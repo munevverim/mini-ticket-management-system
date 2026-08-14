@@ -34,4 +34,8 @@ public class User extends BaseEntity {
         this.passwordHash = passwordHash;
         this.role = role;
     }
+
+    public void updateProfile(String name, String surname) { this.name = name.trim(); this.surname = surname.trim(); }
+    public void changePassword(String passwordHash) { this.passwordHash = passwordHash; }
+    public void changeRole(Role role) { this.role = role; }
 }

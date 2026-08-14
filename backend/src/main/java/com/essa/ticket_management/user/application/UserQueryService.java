@@ -5,6 +5,7 @@ import com.essa.ticket_management.user.api.dto.UserResponse;
 import com.essa.ticket_management.user.application.exception.UserNotFoundException;
 import com.essa.ticket_management.user.infrastructure.persistence.UserRepository;
 import com.essa.ticket_management.user.mapper.UserMapper;
+import com.essa.ticket_management.user.domain.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -26,5 +27,10 @@ public class UserQueryService {
         return userRepository.findById(id)
                 .map(userMapper::toResponse)
                 .orElseThrow(() -> new UserNotFoundException(id));
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getCurrentUser(User user) {
+        return userMapper.toResponse(user);
     }
 }

@@ -16,6 +16,7 @@ class TicketTest {
     }
     @Test void followsRequiredStatusOrder(){
         Ticket ticket=new Ticket("Title","Description",TicketPriority.MEDIUM,creator);
+        ticket.assignTo(mock(User.class));
         ticket.changeStatus(TicketStatus.IN_PROGRESS); ticket.changeStatus(TicketStatus.RESOLVED);
         assertEquals(TicketStatus.RESOLVED,ticket.getStatus());
     }
@@ -23,10 +24,10 @@ class TicketTest {
         Ticket ticket=new Ticket("Title","Description",TicketPriority.MEDIUM,creator);
         assertThrows(InvalidTicketStatusTransitionException.class,()->ticket.changeStatus(TicketStatus.RESOLVED));
     }
-    @Test void unassignedTicketCannotClose(){
+    @Test void unassignedTicketCannotBeTakenIntoProgress(){
         Ticket ticket=new Ticket("Title","Description",TicketPriority.MEDIUM,creator);
-        ticket.changeStatus(TicketStatus.IN_PROGRESS); ticket.changeStatus(TicketStatus.RESOLVED);
-        assertThrows(TicketAssignmentRequiredException.class,()->ticket.changeStatus(TicketStatus.CLOSED));
+        assertThrows(TicketAssignmentRequiredException.class,()->ticket.changeStatus(TicketStatus.IN_PROGRESS));
+        assertEquals(TicketStatus.OPEN,ticket.getStatus());
     }
     @Test void closedTicketCannotBeUpdatedOrAssigned(){
         Ticket ticket=new Ticket("Title","Description",TicketPriority.MEDIUM,creator);

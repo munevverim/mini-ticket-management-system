@@ -1,0 +1,28 @@
+package com.essa.ticket_management.report.api.dto;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+public record TicketReportResponse(
+        LocalDate from,
+        LocalDate to,
+        Summary summary,
+        List<Distribution> byStatus,
+        List<Distribution> byPriority,
+        List<DailyTrend> dailyTrend,
+        List<AgingBucket> aging,
+        List<AssigneeWorkload> assigneeWorkload,
+        List<OldestTicket> oldestOpenTickets
+) {
+    public record Summary(long total, long open, long inProgress, long resolved, long closed,
+                          long unassigned, long highPriority, double closureRate,
+                          Double averageResolutionHours) {}
+    public record Distribution(String key, long count, double percentage) {}
+    public record DailyTrend(LocalDate date, long created, long closed) {}
+    public record AgingBucket(String key, long count) {}
+    public record AssigneeWorkload(Long userId, String name, long total, long open,
+                                   long inProgress, long resolved, long closed) {}
+    public record OldestTicket(Long id, String title, String priority, String status,
+                               String assigneeName, Instant createdAt, long ageDays) {}
+}
