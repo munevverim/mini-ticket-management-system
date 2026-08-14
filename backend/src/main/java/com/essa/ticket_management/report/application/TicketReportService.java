@@ -43,7 +43,17 @@ public class TicketReportService {
                        COUNT(*) FILTER (WHERE status='CLOSED') closed_count,
                        COUNT(*) FILTER (WHERE assigned_to IS NULL) unassigned_count,
                        COUNT(*) FILTER (WHERE priority IN ('HIGH','CRITICAL')) high_priority_count,
-                       AVG(EXTRACT(EPOCH FROM (updated_at-created_at))/3600.0) FILTER (WHERE status='CLOSED') avg_resolution_hours
+                       AVG(EXTRACT(EPOCH FROM (first_response_at-created_at))/3600.0)
+                           FILTER (WHERE first_response_at IS NOT NULL) avg_first_response_hours,
+                       AVG(EXTRACT(EPOCH FROM (resolved_at-created_at))/3600.0)
+                           FILTER (WHERE resolved_at IS NOT NULL) avg_resolution_hours,
+                       COUNT(*) FILTER (WHERE first_response_at IS NOT NULL) response_sla_measured,
+                       COUNT(*) FILTER (WHERE first_response_at IS NOT NULL AND first_response_at<=sla_response_due_at) response_sla_met,
+                       COUNT(*) FILTER (WHERE resolved_at IS NOT NULL) resolution_sla_measured,
+                       COUNT(*) FILTER (WHERE resolved_at IS NOT NULL AND resolved_at<=sla_resolution_due_at) resolution_sla_met,
+                       COUNT(*) FILTER (WHERE status<>'CLOSED' AND
+                           ((first_response_at IS NULL AND CURRENT_TIMESTAMP>sla_response_due_at) OR
+                            (resolved_at IS NULL AND CURRENT_TIMESTAMP>sla_resolution_due_at))) active_sla_breached
                 FROM tickets
                 WHERE created_at>=:from AND created_at<:to
                   AND (:filterAssignee=false OR assigned_to=:assigneeId)
@@ -51,15 +61,24 @@ public class TicketReportService {
 
         long total = number(summaryRow, "total").longValue();
         long closed = number(summaryRow, "closed_count").longValue();
+        Double averageResponseHours = summaryRow.get("avg_first_response_hours") == null ? null
+                : round(number(summaryRow, "avg_first_response_hours").doubleValue());
         Double averageHours = summaryRow.get("avg_resolution_hours") == null ? null
                 : round(number(summaryRow, "avg_resolution_hours").doubleValue());
+        long responseMeasured = number(summaryRow, "response_sla_measured").longValue();
+        long responseMet = number(summaryRow, "response_sla_met").longValue();
+        long resolutionMeasured = number(summaryRow, "resolution_sla_measured").longValue();
+        long resolutionMet = number(summaryRow, "resolution_sla_met").longValue();
         var summary = new TicketReportResponse.Summary(total,
                 number(summaryRow, "open_count").longValue(),
                 number(summaryRow, "in_progress_count").longValue(),
                 number(summaryRow, "resolved_count").longValue(), closed,
                 number(summaryRow, "unassigned_count").longValue(),
                 number(summaryRow, "high_priority_count").longValue(),
-                total == 0 ? 0 : round(closed * 100.0 / total), averageHours);
+                total == 0 ? 0 : round(closed * 100.0 / total), averageResponseHours, averageHours,
+                responseMeasured, responseMet, rate(responseMet, responseMeasured),
+                resolutionMeasured, resolutionMet, rate(resolutionMet, resolutionMeasured),
+                number(summaryRow, "active_sla_breached").longValue());
 
         List<TicketReportResponse.Distribution> byStatus = distributions("status", STATUSES, total, params);
         List<TicketReportResponse.Distribution> byPriority = distributions("priority", PRIORITIES, total, params);
@@ -70,8 +89,8 @@ public class TicketReportService {
                     FROM tickets WHERE created_at>=:from AND created_at<:to
                       AND (:filterAssignee=false OR assigned_to=:assigneeId)
                     UNION ALL
-                    SELECT (updated_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 0, 1
-                    FROM tickets WHERE status='CLOSED' AND updated_at>=:from AND updated_at<:to
+                    SELECT (closed_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 0, 1
+                    FROM tickets WHERE closed_at IS NOT NULL AND closed_at>=:from AND closed_at<:to
                       AND (:filterAssignee=false OR assigned_to=:assigneeId)
                 )
                 SELECT report_date, SUM(created_count) created_count, SUM(closed_count) closed_count
@@ -132,4 +151,5 @@ public class TicketReportService {
 
     private Number number(Map<String, Object> row, String key) { return (Number) row.get(key); }
     private static double round(double value) { return Math.round(value * 10.0) / 10.0; }
+    private static double rate(long met, long measured) { return measured == 0 ? 0 : round(met * 100.0 / measured); }
 }

@@ -6,7 +6,11 @@ export type TicketReport = {
   to: string;
   summary: {
     total: number; open: number; inProgress: number; resolved: number; closed: number;
-    unassigned: number; highPriority: number; closureRate: number; averageResolutionHours: number | null;
+    unassigned: number; highPriority: number; closureRate: number;
+    averageFirstResponseHours: number | null; averageResolutionHours: number | null;
+    responseSlaMeasured: number; responseSlaMet: number; responseSlaRate: number;
+    resolutionSlaMeasured: number; resolutionSlaMet: number; resolutionSlaRate: number;
+    activeSlaBreached: number;
   };
   byStatus: ReportDistribution[];
   byPriority: ReportDistribution[];

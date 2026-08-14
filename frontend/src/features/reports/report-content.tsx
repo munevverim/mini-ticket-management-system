@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Clock3, Download, Filter, Ticket as TicketIcon, UserX } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, Download, Filter, ShieldCheck, Ticket as TicketIcon, UserX } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getUsers } from "@/features/tickets/ticket-api";
 import { PageHeading, PriorityBadge, StatusBadge } from "@/features/tickets/components/ticket-ui";
@@ -62,6 +62,13 @@ export function ReportContent() {
         <Kpi title="Kapanma oranı" value={`%${data.summary.closureRate}`} detail={`${data.summary.closed} ticket kapatıldı`} icon={CheckCircle2} tone="green" />
         <Kpi title="Ortalama çözüm" value={hours(data.summary.averageResolutionHours)} detail="Kapanmış ticket'lar" icon={Clock3} tone="violet" />
         <Kpi title="Atanmamış" value={data.summary.unassigned} detail={`${data.summary.highPriority} yüksek/kritik ticket`} icon={UserX} tone="amber" />
+      </section>
+
+      <section className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi title="İlk yanıt SLA" value={`%${data.summary.responseSlaRate}`} detail={`${data.summary.responseSlaMet}/${data.summary.responseSlaMeasured} ölçülen ticket hedefte`} icon={ShieldCheck} tone="green" />
+        <Kpi title="Çözüm SLA" value={`%${data.summary.resolutionSlaRate}`} detail={`${data.summary.resolutionSlaMet}/${data.summary.resolutionSlaMeasured} ölçülen ticket hedefte`} icon={ShieldCheck} tone="blue" />
+        <Kpi title="Ortalama ilk yanıt" value={hours(data.summary.averageFirstResponseHours)} detail="İşleme alınan ticket'lar" icon={Clock3} tone="violet" />
+        <Kpi title="Aktif SLA ihlali" value={data.summary.activeSlaBreached} detail="Yanıt veya çözüm hedefi aşılmış açık ticket" icon={AlertTriangle} tone="amber" />
       </section>
 
       <section className="mt-5 grid gap-5 xl:grid-cols-2">

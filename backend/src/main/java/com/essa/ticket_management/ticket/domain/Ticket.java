@@ -6,6 +6,8 @@ import com.essa.ticket_management.user.domain.User;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "tickets")
 @Getter
@@ -32,12 +34,26 @@ public class Ticket extends BaseEntity {
     @JoinColumn(name = "assigned_to")
     private User assignedTo;
 
+    @Column(name = "first_response_at")
+    private Instant firstResponseAt;
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+    @Column(name = "closed_at")
+    private Instant closedAt;
+    @Column(name = "sla_response_due_at", nullable = false, updatable = false)
+    private Instant slaResponseDueAt;
+    @Column(name = "sla_resolution_due_at", nullable = false, updatable = false)
+    private Instant slaResolutionDueAt;
+
     public Ticket(String title, String description, TicketPriority priority, User createdBy) {
         this.title = title;
         this.description = description;
         this.priority = priority;
         this.createdBy = createdBy;
         this.status = TicketStatus.OPEN;
+        Instant startedAt = Instant.now();
+        this.slaResponseDueAt = startedAt.plus(SlaPolicy.firstResponseTarget(priority));
+        this.slaResolutionDueAt = startedAt.plus(SlaPolicy.resolutionTarget(priority));
     }
 
     public void update(String title, String description, TicketPriority priority) {
@@ -53,6 +69,10 @@ public class Ticket extends BaseEntity {
         ensureEditable();
         if (!status.canTransitionTo(target)) throw new InvalidTicketStatusTransitionException(status, target);
         if (assignedTo == null) throw new TicketAssignmentRequiredException(getId());
+        Instant transitionedAt = Instant.now();
+        if (target == TicketStatus.IN_PROGRESS && firstResponseAt == null) firstResponseAt = transitionedAt;
+        if (target == TicketStatus.RESOLVED && resolvedAt == null) resolvedAt = transitionedAt;
+        if (target == TicketStatus.CLOSED && closedAt == null) closedAt = transitionedAt;
         status = target;
     }
 

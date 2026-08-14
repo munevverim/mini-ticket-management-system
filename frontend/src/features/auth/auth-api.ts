@@ -14,3 +14,23 @@ export async function register(input: RegisterInput) {
 }
 export async function forgotPassword(email:string){await apiClient.post("/auth/forgot-password",{email})}
 export async function resetPassword(token:string,password:string){await apiClient.post("/auth/reset-password",{token,password})}
+
+function storedToken(key: "accessToken" | "refreshToken") {
+  return sessionStorage.getItem(key) ?? localStorage.getItem(key);
+}
+
+export async function logout() {
+  const accessToken = storedToken("accessToken");
+  const refreshToken = storedToken("refreshToken");
+  if (!accessToken || !refreshToken) return;
+  await apiClient.post("/auth/logout", { refreshToken }, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function clearStoredAuthTokens() {
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  sessionStorage.removeItem("accessToken");
+  sessionStorage.removeItem("refreshToken");
+}

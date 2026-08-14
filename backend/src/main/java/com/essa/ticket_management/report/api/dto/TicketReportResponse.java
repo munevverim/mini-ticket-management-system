@@ -17,7 +17,10 @@ public record TicketReportResponse(
 ) {
     public record Summary(long total, long open, long inProgress, long resolved, long closed,
                           long unassigned, long highPriority, double closureRate,
-                          Double averageResolutionHours) {}
+                          Double averageFirstResponseHours, Double averageResolutionHours,
+                          long responseSlaMeasured, long responseSlaMet, double responseSlaRate,
+                          long resolutionSlaMeasured, long resolutionSlaMet, double resolutionSlaRate,
+                          long activeSlaBreached) {}
     public record Distribution(String key, long count, double percentage) {}
     public record DailyTrend(LocalDate date, long created, long closed) {}
     public record AgingBucket(String key, long count) {}
