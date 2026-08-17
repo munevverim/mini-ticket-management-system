@@ -1,6 +1,8 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Pencil,
   Search,
@@ -28,6 +30,8 @@ export function TicketList({
   mode?: "all" | "created" | "assigned";
 }) {
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(10);
   const qc = useQueryClient();
   const { data: currentUser } = useCurrentUser();
   const loader =
@@ -37,8 +41,9 @@ export function TicketList({
         ? getMyAssignedTickets
         : getTickets;
   const query = useQuery({
-    queryKey: ["tickets", mode, search],
-    queryFn: () => loader({ search: search || undefined, size: 50 }),
+    queryKey: ["tickets", mode, search, page, size],
+    queryFn: () => loader({ search: search || undefined, page, size }),
+    placeholderData: (previousData) => previousData,
   });
   const remove = useMutation({
     mutationFn: deleteTicket,
@@ -58,7 +63,10 @@ export function TicketList({
         <Search className="absolute left-3 top-3 text-slate-400" size={18} />
         <input
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(0);
+          }}
           placeholder="Talep ara..."
           className={`${inputClass} pl-10`}
         />
@@ -179,6 +187,67 @@ export function TicketList({
           </table>
         )}
       </div>
+      {query.data && query.data.totalElements > 0 && (
+        <div className="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 text-sm text-slate-500">
+            <span>
+              Toplam <b className="text-slate-700">{query.data.totalElements}</b> talep
+            </span>
+            <label className="flex items-center gap-2">
+              Sayfa başına
+              <select
+                value={size}
+                onChange={(event) => {
+                  setSize(Number(event.target.value));
+                  setPage(0);
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </label>
+          </div>
+          <nav className="flex items-center gap-1" aria-label="Talep sayfaları">
+            <button
+              type="button"
+              aria-label="Önceki sayfa"
+              disabled={query.data.first || query.isFetching}
+              onClick={() => setPage((current) => Math.max(0, current - 1))}
+              className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={17} />
+            </button>
+            {pageNumbers(page, query.data.totalPages).map((pageNumber) => (
+              <button
+                type="button"
+                key={pageNumber}
+                aria-current={pageNumber === page ? "page" : undefined}
+                onClick={() => setPage(pageNumber)}
+                className={`size-9 rounded-lg text-sm font-semibold ${pageNumber === page ? "bg-blue-600 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+              >
+                {pageNumber + 1}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label="Sonraki sayfa"
+              disabled={query.data.last || query.isFetching}
+              onClick={() => setPage((current) => current + 1)}
+              className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight size={17} />
+            </button>
+          </nav>
+        </div>
+      )}
     </section>
   );
+}
+
+function pageNumbers(currentPage: number, totalPages: number) {
+  const start = Math.max(0, Math.min(currentPage - 2, totalPages - 5));
+  const end = Math.min(totalPages, start + 5);
+  return Array.from({ length: Math.max(0, end - start) }, (_, index) => start + index);
 }
