@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CirclePlus, LayoutDashboard, LogOut, Settings, Tags, Ticket, UserRound, Users, X } from "lucide-react";
+import { BarChart3, CirclePlus, LayoutDashboard, LogOut, Settings, ShieldAlert, Tags, Ticket, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -21,6 +21,7 @@ const groups = [
   { label: { tr: "YÖNETİM", en: "MANAGEMENT" }, items: [
     { href: "/users", key: "users", icon: Users },
     { href: "/reports", key: "reports", icon: BarChart3 },
+    { href: "/sla", key: "slaTracking", icon: ShieldAlert },
     { href: "/categories", key: "categories", icon: Tags },
   ] },
   { label: { tr: "SİSTEM", en: "SYSTEM" }, items: [{ href: "/settings", key: "settings", icon: Settings }] },
@@ -47,7 +48,7 @@ export function Sidebar({ open, onClose, user }: { open: boolean; onClose: () =>
       <div className="flex items-center justify-between px-2"><BrandLogo/><button aria-label="Menüyü kapat" onClick={onClose} className="text-slate-300 lg:hidden"><X/></button></div>
       <nav className="mt-9 flex-1 space-y-6 overflow-y-auto">
         {groups.map(group => {
-          const visibleItems = group.items.filter(item => item.href === "/categories" ? user?.role === "ADMIN" : (!(item.href === "/users" || item.href === "/reports") || canViewManagement));
+          const visibleItems = group.items.filter(item => item.href === "/categories" ? user?.role === "ADMIN" : (!(item.href === "/users" || item.href === "/reports" || item.href === "/sla") || canViewManagement));
           if (!visibleItems.length) return null;
           return <section key={group.label.tr}><p className="px-4 text-xs font-semibold tracking-wide text-slate-400">{group.label[language]}</p><div className="mt-2 space-y-1">{visibleItems.map(item => { const Icon = item.icon; return <Link onClick={onClose} key={item.href} href={item.href} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium ${pathname === item.href ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10"}`}><Icon size={20}/>{t(item.key)}</Link>; })}</div></section>;
         })}
