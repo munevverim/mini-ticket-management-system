@@ -57,6 +57,15 @@ public class TicketSla {
     @Column(name = "resolution_state", nullable = false, length = 20)
     private SlaState resolutionState;
 
+    @Column(name = "response_warning_sent_at")
+    private Instant responseWarningSentAt;
+    @Column(name = "response_breach_notified_at")
+    private Instant responseBreachNotifiedAt;
+    @Column(name = "resolution_warning_sent_at")
+    private Instant resolutionWarningSentAt;
+    @Column(name = "resolution_breach_notified_at")
+    private Instant resolutionBreachNotifiedAt;
+
     @Column(name = "closed_at")
     private Instant closedAt;
     @ManyToOne(fetch = FetchType.LAZY)
@@ -95,4 +104,35 @@ public class TicketSla {
         closedAt = occurredAt;
         closedBy = actor;
     }
+
+    public boolean responseWarningDue(Instant now, double warningRatio) {
+        return firstResponseAt == null && responseWarningSentAt == null
+                && !now.isBefore(startedAt.plusSeconds((long) (responseTargetSeconds * warningRatio)));
+    }
+
+    public boolean resolutionWarningDue(Instant now, double warningRatio) {
+        return resolvedAt == null && resolutionWarningSentAt == null
+                && !now.isBefore(startedAt.plusSeconds((long) (resolutionTargetSeconds * warningRatio)));
+    }
+
+    public boolean markResponseBreached(Instant now) {
+        if (firstResponseAt != null || now.isBefore(responseDueAt)) return false;
+        responseState = SlaState.BREACHED;
+        if (responseWarningSentAt == null) responseWarningSentAt = now;
+        if (responseBreachNotifiedAt != null) return false;
+        responseBreachNotifiedAt = now;
+        return true;
+    }
+
+    public boolean markResolutionBreached(Instant now) {
+        if (resolvedAt != null || now.isBefore(resolutionDueAt)) return false;
+        resolutionState = SlaState.BREACHED;
+        if (resolutionWarningSentAt == null) resolutionWarningSentAt = now;
+        if (resolutionBreachNotifiedAt != null) return false;
+        resolutionBreachNotifiedAt = now;
+        return true;
+    }
+
+    public void markResponseWarningSent(Instant now) { responseWarningSentAt = now; }
+    public void markResolutionWarningSent(Instant now) { resolutionWarningSentAt = now; }
 }

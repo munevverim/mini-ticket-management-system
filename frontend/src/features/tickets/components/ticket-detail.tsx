@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock3, Send, UserRound } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, Send, Timer, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useCurrentUser } from "@/features/users/current-user";
 import {
@@ -9,6 +9,7 @@ import {
   createComment,
   getComments,
   getTicket,
+  getTicketSla,
   getTicketHistory,
   getUsers,
 } from "../ticket-api";
@@ -30,6 +31,11 @@ export function TicketDetail({ id }: { id: string }) {
   const ticket = useQuery({
     queryKey: ["ticket", id],
     queryFn: () => getTicket(id),
+  });
+  const sla = useQuery({
+    queryKey: ["ticket-sla", id],
+    queryFn: () => getTicketSla(id),
+    refetchInterval: 60_000,
   });
   const canViewActivity =
     !!currentUser &&
@@ -97,6 +103,25 @@ export function TicketDetail({ id }: { id: string }) {
           <Info label="Alt kategori" value={currentTicket.subcategory.name} />
         </div>
       </div>
+
+      {sla.data && (
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <SlaCard
+            title="İlk yanıt SLA"
+            state={sla.data.responseState}
+            dueAt={sla.data.responseDueAt}
+            completedAt={sla.data.firstResponseAt}
+            observedAt={sla.dataUpdatedAt}
+          />
+          <SlaCard
+            title="Çözüm SLA"
+            state={sla.data.resolutionState}
+            dueAt={sla.data.resolutionDueAt}
+            completedAt={sla.data.resolvedAt}
+            observedAt={sla.dataUpdatedAt}
+          />
+        </div>
+      )}
 
       <div className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex border-b border-slate-200 px-5">
@@ -240,6 +265,42 @@ export function TicketDetail({ id }: { id: string }) {
       </div>
     </>
   );
+}
+
+function SlaCard({ title, state, dueAt, completedAt, observedAt }: {
+  title: string;
+  state: "PENDING" | "MET" | "BREACHED";
+  dueAt: string;
+  completedAt: string | null;
+  observedAt: number;
+}) {
+  const effectiveState = state === "PENDING" && new Date(dueAt).getTime() < observedAt ? "BREACHED" : state;
+  const styles = {
+    PENDING: "border-amber-200 bg-amber-50 text-amber-700",
+    MET: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    BREACHED: "border-red-200 bg-red-50 text-red-700",
+  }[effectiveState];
+  const Icon = effectiveState === "MET" ? CheckCircle2 : effectiveState === "BREACHED" ? AlertTriangle : Timer;
+  const label = effectiveState === "MET" ? "Karşılandı" : effectiveState === "BREACHED" ? "İhlal edildi" : remainingLabel(dueAt, observedAt);
+
+  return (
+    <section className={`rounded-xl border p-5 ${styles}`}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3"><Icon size={21} /><h3 className="font-bold">{title}</h3></div>
+        <span className="rounded-full bg-white/70 px-3 py-1 text-xs font-bold">{label}</span>
+      </div>
+      <p className="mt-3 text-xs">Hedef: {formatDate(dueAt)}</p>
+      {completedAt && <p className="mt-1 text-xs">Gerçekleşme: {formatDate(completedAt)}</p>}
+    </section>
+  );
+}
+
+function remainingLabel(dueAt: string, observedAt: number) {
+  const minutes = Math.max(0, Math.ceil((new Date(dueAt).getTime() - observedAt) / 60_000));
+  if (minutes < 60) return `${minutes} dk kaldı`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} sa ${rest} dk kaldı` : `${hours} sa kaldı`;
 }
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {

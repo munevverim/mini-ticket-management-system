@@ -58,6 +58,10 @@ app:
       max-batches-per-run: ${OUTBOX_CLEANUP_MAX_BATCHES:20}
       cron: ${OUTBOX_CLEANUP_CRON:0 0 3 * * *}
       zone: ${OUTBOX_CLEANUP_ZONE:UTC}
+  sla:
+    monitoring:
+      interval: ${SLA_MONITORING_INTERVAL:60000}
+      batch-size: ${SLA_MONITORING_BATCH_SIZE:200}
 
 
 security:

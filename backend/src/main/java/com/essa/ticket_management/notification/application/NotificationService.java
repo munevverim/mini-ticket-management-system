@@ -50,6 +50,13 @@ public class NotificationService {
         recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.COMMENT_ADDED, "Yeni yorum eklendi", "TAL-" + ticket.getId() + " numaralı ticket'a " + actor.getName() + " tarafından yeni yorum eklendi."));
     }
 
+    public void slaAlert(Ticket ticket, NotificationType type, String title, String message) {
+        Set<User> recipients = new LinkedHashSet<>();
+        if (ticket.getAssignedTo() != null) recipients.add(ticket.getAssignedTo());
+        recipients.addAll(users.findAllByRoleIn(List.of(Role.MANAGER, Role.ADMIN)));
+        recipients.forEach(recipient -> publish(ticket, null, recipient, type, title, message));
+    }
+
     private Set<User> recipients(Ticket ticket, User actor) {
         Set<User> result = new LinkedHashSet<>();
         if (ticket.getCreatedBy() != null && !ticket.getCreatedBy().getId().equals(actor.getId()))
@@ -63,7 +70,7 @@ public class NotificationService {
         Notification n = notifications.save(new Notification(recipient, actor, ticket, type, title, message));
         NotificationMessage event = new NotificationMessage(recipient.getId(), toResponse(n));
         OutboxEvent outboxEvent = outbox.save(new OutboxEvent("NOTIFICATION", n.getId(), type.name(), objectMapper.writeValueAsString(event)));
-        log.debug("Notification and outbox event persisted. notificationId={}, eventId={}, type={}, ticketId={}, recipientId={}, actorId={}", n.getId(), outboxEvent.getId(), type, ticket.getId(), recipient.getId(), actor.getId());
+        log.debug("Notification and outbox event persisted. notificationId={}, eventId={}, type={}, ticketId={}, recipientId={}, actorId={}", n.getId(), outboxEvent.getId(), type, ticket.getId(), recipient.getId(), actor == null ? null : actor.getId());
     }
 
     @Transactional(readOnly = true)
@@ -88,6 +95,7 @@ public class NotificationService {
     }
 
     public NotificationResponse toResponse(Notification n) {
-        return new NotificationResponse(n.getId(), n.getType(), n.getTitle(), n.getMessage(), n.getTicket() == null ? null : n.getTicket().getId(), n.getActor().getId(), n.getActor().getName() + " " + n.getActor().getSurname(), n.getReadAt() != null, n.getCreatedAt());
+        User actor = n.getActor();
+        return new NotificationResponse(n.getId(), n.getType(), n.getTitle(), n.getMessage(), n.getTicket() == null ? null : n.getTicket().getId(), actor == null ? null : actor.getId(), actor == null ? "Sistem" : actor.getName() + " " + actor.getSurname(), n.getReadAt() != null, n.getCreatedAt());
     }
 }

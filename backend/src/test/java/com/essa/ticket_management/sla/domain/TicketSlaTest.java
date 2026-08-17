@@ -45,6 +45,28 @@ class TicketSlaTest {
         assertEquals(SlaState.BREACHED, sla.getResolutionState());
     }
 
+    @Test
+    void warningBecomesDueAfterEightyPercentAndIsOnlyMarkedOnce() {
+        TicketSla sla = new TicketSla(ticket, policy, startedAt);
+
+        assertFalse(sla.responseWarningDue(startedAt.plusSeconds(2879), 0.8));
+        assertTrue(sla.responseWarningDue(startedAt.plusSeconds(2880), 0.8));
+
+        sla.markResponseWarningSent(startedAt.plusSeconds(2880));
+        assertFalse(sla.responseWarningDue(startedAt.plusSeconds(3000), 0.8));
+    }
+
+    @Test
+    void breachNotificationIsIdempotent() {
+        TicketSla sla = new TicketSla(ticket, policy, startedAt);
+        Instant afterDeadline = startedAt.plusSeconds(3601);
+
+        assertTrue(sla.markResponseBreached(afterDeadline));
+        assertFalse(sla.markResponseBreached(afterDeadline.plusSeconds(1)));
+        assertFalse(sla.responseWarningDue(afterDeadline.plusSeconds(1), 0.8));
+        assertEquals(SlaState.BREACHED, sla.getResponseState());
+    }
+
     private SlaPolicy policy(int version, long responseSeconds, long resolutionSeconds) {
         SlaPolicy policy = mock(SlaPolicy.class);
         when(policy.getVersion()).thenReturn(version);

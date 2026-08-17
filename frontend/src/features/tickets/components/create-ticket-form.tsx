@@ -33,13 +33,13 @@ export function CreateTicketForm() {
     <div className="grid gap-5 md:grid-cols-2">
       <Field label="Kategori" required>
         <select required value={form.categoryId} disabled={categories.isLoading} onChange={event => setForm(current => ({ ...current, categoryId: event.target.value, subcategoryId: "" }))} className={inputClass}>
-          <option value="">Kategori seçin</option>
+          <option value="" disabled>Kategori seçin</option>
           {categories.data?.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
         </select>
       </Field>
       <Field label="Alt Kategori" required>
         <select required value={form.subcategoryId} disabled={!selectedCategory} onChange={event => set("subcategoryId", event.target.value)} className={inputClass}>
-          <option value="">Alt kategori seçin</option>
+          <option value="" disabled>Alt kategori seçin</option>
           {selectedCategory?.subcategories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </Field>

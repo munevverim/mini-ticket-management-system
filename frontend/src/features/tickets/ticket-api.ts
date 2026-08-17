@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { Comment, PageResponse, Ticket, TicketCategory, TicketHistoryEvent, TicketPriority, TicketStatistics, User, UserRole } from "./types";
+import type { Comment, PageResponse, Ticket, TicketCategory, TicketHistoryEvent, TicketPriority, TicketSla, TicketStatistics, User, UserRole } from "./types";
 
 export async function getTickets(params?: Record<string, string | number | undefined>) {
   return (await apiClient.get<PageResponse<Ticket>>("/tickets", { params })).data;
@@ -7,6 +7,7 @@ export async function getTickets(params?: Record<string, string | number | undef
 export async function getMyCreatedTickets(params?:Record<string,string|number|undefined>){return (await apiClient.get<PageResponse<Ticket>>("/tickets/mine/created",{params})).data}
 export async function getMyAssignedTickets(params?:Record<string,string|number|undefined>){return (await apiClient.get<PageResponse<Ticket>>("/tickets/mine/assigned",{params})).data}
 export async function getTicket(id: string | number) { return (await apiClient.get<Ticket>(`/tickets/${id}`)).data; }
+export async function getTicketSla(id: string | number) { return (await apiClient.get<TicketSla>(`/tickets/${id}/sla`)).data; }
 export async function getStatistics() { return (await apiClient.get<TicketStatistics>("/tickets/statistics")).data; }
 export async function createTicket(input: { title: string; description: string; priority: TicketPriority; categoryId: number; subcategoryId: number; assigneeId?: string }) {
   return (await apiClient.post<Ticket>("/tickets", input)).data;

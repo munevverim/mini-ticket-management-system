@@ -1,6 +1,7 @@
 package com.essa.ticket_management.sla.application;
 
 import com.essa.ticket_management.sla.domain.TicketSla;
+import com.essa.ticket_management.sla.api.dto.TicketSlaResponse;
 import com.essa.ticket_management.sla.infrastructure.persistence.SlaPolicyRepository;
 import com.essa.ticket_management.sla.infrastructure.persistence.TicketSlaRepository;
 import com.essa.ticket_management.ticket.domain.Ticket;
@@ -38,5 +39,13 @@ public class SlaTrackingService {
             case CLOSED -> sla.recordClosure(occurredAt, actor);
             case OPEN -> { }
         }
+    }
+
+    @Transactional(readOnly = true)
+    public TicketSlaResponse get(Long ticketId) {
+        TicketSla sla = ticketSlas.findByTicketId(ticketId)
+                .orElseThrow(() -> new TicketSlaNotFoundException(ticketId));
+        return new TicketSlaResponse(sla.getResponseState(), sla.getResponseDueAt(), sla.getFirstResponseAt(),
+                sla.getResolutionState(), sla.getResolutionDueAt(), sla.getResolvedAt());
     }
 }
