@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -29,7 +30,7 @@ public class UserCommandService {
     }
 
     @Transactional
-    public UserResponse changeRole(Long userId, UpdateUserRoleRequest request, User actor) {
+    public UserResponse changeRole(UUID userId, UpdateUserRoleRequest request, User actor) {
         if (actor.getRole() != Role.ADMIN || actor.getId().equals(userId)) {
             log.warn("User role change denied. actorId={}, targetUserId={}, actorRole={}", actor.getId(), userId, actor.getRole());
             throw new UserRoleChangeForbiddenException();

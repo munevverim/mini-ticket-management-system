@@ -15,6 +15,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static com.essa.ticket_management.TestIds.id;
 
 @ExtendWith(MockitoExtension.class)
 class UserQueryServiceTest {
@@ -25,25 +26,25 @@ class UserQueryServiceTest {
     @Test
     void returnsUserById() {
         User user = mock(User.class);
-        UserResponse response = new UserResponse(1L, "Essa", "Verim", "essa@example.com",
+        UserResponse response = new UserResponse(id(1), "Essa", "Verim", "essa@example.com",
                 Role.USER, null, null);
-        when(repository.findById(1L)).thenReturn(Optional.of(user));
+        when(repository.findById(id(1))).thenReturn(Optional.of(user));
         when(mapper.toResponse(user)).thenReturn(response);
 
-        assertSame(response, service.getUserById(1L));
+        assertSame(response, service.getUserById(id(1)));
     }
 
     @Test
     void throwsNotFoundForUnknownUser() {
-        when(repository.findById(99L)).thenReturn(Optional.empty());
-        assertThrows(UserNotFoundException.class, () -> service.getUserById(99L));
+        when(repository.findById(id(99))).thenReturn(Optional.empty());
+        assertThrows(UserNotFoundException.class, () -> service.getUserById(id(99)));
     }
 
     @Test
     void returnsMappedPage() {
         Pageable pageable = PageRequest.of(0, 20);
         User user = mock(User.class);
-        UserResponse response = new UserResponse(1L, "Essa", "Verim", "essa@example.com",
+        UserResponse response = new UserResponse(id(1), "Essa", "Verim", "essa@example.com",
                 Role.USER, null, null);
         when(repository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(user), pageable, 1));
         when(mapper.toResponse(user)).thenReturn(response);

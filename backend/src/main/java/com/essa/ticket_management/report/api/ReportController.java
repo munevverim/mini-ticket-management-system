@@ -2,12 +2,12 @@ package com.essa.ticket_management.report.api;
 
 import com.essa.ticket_management.report.api.dto.TicketReportResponse;
 import com.essa.ticket_management.report.application.TicketReportService;
-import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/reports")
@@ -19,7 +19,7 @@ public class ReportController {
     public TicketReportResponse tickets(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) @Positive Long assigneeId
+            @RequestParam(required = false) UUID assigneeId
     ) {
         return reports.getReport(from, to, assigneeId);
     }

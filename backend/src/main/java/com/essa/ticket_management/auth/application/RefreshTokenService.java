@@ -55,7 +55,7 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public void revoke(String rawToken, Long expectedUserId) {
+    public void revoke(String rawToken, UUID expectedUserId) {
         RefreshSession session = find(rawToken);
         if (!session.getUser().getId().equals(expectedUserId)) {
             log.warn("Refresh token ownership mismatch. expectedUserId={}, actualUserId={}", expectedUserId, session.getUser().getId());
@@ -90,7 +90,7 @@ public class RefreshTokenService {
         }
     }
 
-    private Long userId(RefreshSession session) {
+    private UUID userId(RefreshSession session) {
         return session.getUser() == null ? null : session.getUser().getId();
     }
 

@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.UUID;
 
 @Service @RequiredArgsConstructor
 public class CommentCommandService {
@@ -19,11 +20,14 @@ public class CommentCommandService {
     private final CommentRepository comments; private final TicketRepository tickets;
     private final CurrentUserProvider currentUserProvider; private final CommentMapper mapper;
     private final TicketAccessPolicy accessPolicy; private final NotificationService notificationService;
+    private final TicketHistoryService historyService;
     @Transactional
     public CommentResponse create(Long ticketId,CreateCommentRequest request){
         var ticket=tickets.findDetailedById(ticketId).orElseThrow(()->new TicketNotFoundException(ticketId));
         var actor=currentUserProvider.get(); accessPolicy.requireComment(ticket,actor);
         var comment=comments.save(new Comment(ticket,actor,request.message().trim()));
+        historyService.record(ticket, actor, com.essa.ticket_management.ticket.domain.TicketHistoryEventType.COMMENT_ADDED,
+                null, request.message().trim());
         notificationService.commentAdded(ticket,actor);
         log.info("Comment created. commentId={}, ticketId={}, actorId={}",comment.getId(),ticketId,actor.getId());
         return mapper.toResponse(comment);

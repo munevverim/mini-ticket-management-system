@@ -26,7 +26,7 @@ export function ReportContent() {
   const [to, setTo] = useState(initial.to);
   const [assigneeId, setAssigneeId] = useState("");
   const [isExporting, setIsExporting] = useState(false);
-  const report = useQuery({ queryKey: ["ticket-report", from, to, assigneeId], queryFn: () => getTicketReport({ from, to, assigneeId: assigneeId ? Number(assigneeId) : undefined }), enabled: !!from && !!to && from <= to });
+  const report = useQuery({ queryKey: ["ticket-report", from, to, assigneeId], queryFn: () => getTicketReport({ from, to, assigneeId: assigneeId || undefined }), enabled: !!from && !!to && from <= to });
   const users = useQuery({ queryKey: ["users"], queryFn: getUsers });
   const data = report.data;
   const statusData = data?.byStatus.map(item => ({ ...item, name: statusLabels[item.key] })) ?? [];
@@ -36,7 +36,7 @@ export function ReportContent() {
   const exportExcel = async () => {
     if (!data) return;
     setIsExporting(true);
-    try { await exportTicketReport(data, users.data?.content.find(user => user.id === Number(assigneeId))?.name); }
+    try { await exportTicketReport(data, users.data?.content.find(user => user.id === assigneeId)?.name); }
     finally { setIsExporting(false); }
   };
 

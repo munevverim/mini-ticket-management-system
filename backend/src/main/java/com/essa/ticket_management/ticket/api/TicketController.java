@@ -11,6 +11,7 @@ import org.springframework.data.domain.*;
 import org.springframework.http.*;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import java.util.UUID;
 @RestController
 @RequestMapping("/api/tickets")
 @RequiredArgsConstructor
@@ -19,11 +20,13 @@ public class TicketController {
     private final TicketCommandService commands;
     private final TicketQueryService queries;
     private final CurrentUserProvider currentUserProvider;
+    private final TicketHistoryService historyService;
+    private final TicketAccessPolicy accessPolicy;
     @GetMapping
     public PageResponse<TicketResponse> list(@RequestParam(required=false) String search,
             @RequestParam(required=false) TicketStatus status,
-            @RequestParam(required=false) TicketPriority priority,@RequestParam(required=false) @Positive Long assignedTo,
-            @RequestParam(required=false) @Positive Long createdBy,@RequestParam(defaultValue="0") @Min(0) int page,
+            @RequestParam(required=false) TicketPriority priority,@RequestParam(required=false) UUID assignedTo,
+            @RequestParam(required=false) UUID createdBy,@RequestParam(defaultValue="0") @Min(0) int page,
             @RequestParam(defaultValue="20") @Min(1) @Max(100) int size){
         return queries.getTickets(new TicketFilter(search,status,priority,assignedTo,createdBy),PageRequest.of(page,size,Sort.by(Sort.Direction.DESC,"createdAt")));
     }
@@ -41,14 +44,20 @@ public class TicketController {
     public TicketStatisticsResponse statistics(@RequestParam(required=false) String search,
             @RequestParam(required=false) TicketStatus status,
             @RequestParam(required=false) TicketPriority priority,
-            @RequestParam(required=false) @Positive Long assignedTo,
-            @RequestParam(required=false) @Positive Long createdBy) {
+            @RequestParam(required=false) UUID assignedTo,
+            @RequestParam(required=false) UUID createdBy) {
         return queries.getStatistics(new TicketFilter(search,status,priority,assignedTo,createdBy));
     }
-    @GetMapping("/{id}") public TicketResponse get(@PathVariable @Positive Long id){return queries.getTicket(id);}
+    @GetMapping("/{id}") public TicketResponse get(@PathVariable Long id){return queries.getTicket(id);}
+    @GetMapping("/{id}/history")
+    public java.util.List<TicketHistoryResponse> history(@PathVariable Long id) {
+        var ticket = queries.getTicketEntity(id);
+        accessPolicy.requireView(ticket, currentUserProvider.get());
+        return historyService.list(ticket);
+    }
     @PostMapping public ResponseEntity<TicketResponse> create(@Valid @RequestBody CreateTicketRequest r){return ResponseEntity.status(HttpStatus.CREATED).body(commands.create(r));}
-    @PutMapping("/{id}") public TicketResponse update(@PathVariable @Positive Long id,@Valid @RequestBody UpdateTicketRequest r){return commands.update(id,r);}
-    @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable @Positive Long id){commands.delete(id);}
-    @PatchMapping("/{id}/assign") public TicketResponse assign(@PathVariable @Positive Long id,@Valid @RequestBody AssignTicketRequest r){return commands.assign(id,r);}
-    @PatchMapping("/{id}/status") public TicketResponse status(@PathVariable @Positive Long id,@Valid @RequestBody ChangeTicketStatusRequest r){return commands.changeStatus(id,r);}
+    @PutMapping("/{id}") public TicketResponse update(@PathVariable Long id,@Valid @RequestBody UpdateTicketRequest r){return commands.update(id,r);}
+    @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable Long id){commands.delete(id);}
+    @PatchMapping("/{id}/assign") public TicketResponse assign(@PathVariable Long id,@Valid @RequestBody AssignTicketRequest r){return commands.assign(id,r);}
+    @PatchMapping("/{id}/status") public TicketResponse status(@PathVariable Long id,@Valid @RequestBody ChangeTicketStatusRequest r){return commands.changeStatus(id,r);}
 }

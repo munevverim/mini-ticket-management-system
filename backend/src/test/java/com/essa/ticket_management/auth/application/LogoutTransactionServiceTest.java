@@ -6,6 +6,7 @@ import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.mockito.Mockito.verify;
+import java.util.UUID;
 
 @ExtendWith(MockitoExtension.class)
 class LogoutTransactionServiceTest {
@@ -14,7 +15,8 @@ class LogoutTransactionServiceTest {
 
     @Test
     void revokesRefreshTokenForAuthenticatedUser() {
-        service.revokeRefreshToken("refresh", 42L);
-        verify(refreshTokenService).revoke("refresh", 42L);
+        UUID userId = UUID.randomUUID();
+        service.revokeRefreshToken("refresh", userId);
+        verify(refreshTokenService).revoke("refresh", userId);
     }
 }

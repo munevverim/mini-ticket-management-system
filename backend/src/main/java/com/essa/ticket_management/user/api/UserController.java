@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/users")
@@ -32,7 +33,7 @@ public class UserController {
     public UserResponse updateCurrentUser(@Valid @RequestBody UpdateProfileRequest request) { return userCommandService.updateProfile(currentUserProvider.get(),request); }
 
     @PatchMapping("/{id}/role")
-    public UserResponse updateUserRole(@PathVariable @Positive Long id, @Valid @RequestBody UpdateUserRoleRequest request) {
+    public UserResponse updateUserRole(@PathVariable UUID id, @Valid @RequestBody UpdateUserRoleRequest request) {
         return userCommandService.changeRole(id, request, currentUserProvider.get());
     }
 
@@ -46,7 +47,7 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public UserResponse getUserById(@PathVariable @Positive Long id) {
+    public UserResponse getUserById(@PathVariable UUID id) {
         return userQueryService.getUserById(id);
     }
 }

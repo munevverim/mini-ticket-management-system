@@ -3,6 +3,7 @@ package com.essa.ticket_management.ticket.infrastructure.persistence;
 import com.essa.ticket_management.ticket.api.dto.TicketFilter;
 import com.essa.ticket_management.ticket.domain.Ticket;
 import org.springframework.data.jpa.domain.Specification;
+import java.util.UUID;
 public final class TicketSpecifications {
     private TicketSpecifications() {}
     public static Specification<Ticket> from(TicketFilter f) {
@@ -21,7 +22,7 @@ public final class TicketSpecifications {
     private static Specification<Ticket> equal(String field,Object value) {
         return value == null ? Specification.unrestricted() : (root,q,cb)->cb.equal(root.get(field),value);
     }
-    private static Specification<Ticket> relatedId(String field,Long id) {
+    private static Specification<Ticket> relatedId(String field,UUID id) {
         return id == null ? Specification.unrestricted() : (root,q,cb)->cb.equal(root.get(field).get("id"),id);
     }
 }

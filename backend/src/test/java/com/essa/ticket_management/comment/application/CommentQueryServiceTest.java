@@ -17,6 +17,7 @@ import org.springframework.data.domain.*;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static com.essa.ticket_management.TestIds.id;
 @ExtendWith(MockitoExtension.class)
 class CommentQueryServiceTest {
  @Mock CommentRepository comments; @Mock TicketRepository tickets; @Mock CommentMapper mapper;

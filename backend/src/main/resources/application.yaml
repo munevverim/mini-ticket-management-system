@@ -52,6 +52,14 @@ app:
   outbox:
     interval: ${OUTBOX_INTERVAL:1000}
 
+    cleanup:
+      retention-days: ${OUTBOX_CLEANUP_RETENTION_DAYS:30}
+      batch-size: ${OUTBOX_CLEANUP_BATCH_SIZE:5000}
+      max-batches-per-run: ${OUTBOX_CLEANUP_MAX_BATCHES:20}
+      cron: ${OUTBOX_CLEANUP_CRON:0 0 3 * * *}
+      zone: ${OUTBOX_CLEANUP_ZONE:UTC}
+
+
 security:
 
   jwt:

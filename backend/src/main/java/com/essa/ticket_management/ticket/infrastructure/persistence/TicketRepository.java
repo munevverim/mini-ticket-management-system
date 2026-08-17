@@ -5,14 +5,15 @@ import org.springframework.data.jpa.repository.*;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.List;
+import java.util.UUID;
 import com.essa.ticket_management.ticket.domain.*;
 public interface TicketRepository extends JpaRepository<Ticket,Long>, JpaSpecificationExecutor<Ticket> {
-    @EntityGraph(attributePaths={"createdBy","assignedTo"})
+    @EntityGraph(attributePaths={"createdBy","assignedTo","category","subcategory"})
     @Query("select t from Ticket t where t.id=:id")
     Optional<Ticket> findDetailedById(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths={"createdBy","assignedTo"})
+    @EntityGraph(attributePaths={"createdBy","assignedTo","category","subcategory"})
     @Query("select t from Ticket t where t.id=:id")
     Optional<Ticket> findDetailedByIdForUpdate(Long id);
 
@@ -27,7 +28,7 @@ public interface TicketRepository extends JpaRepository<Ticket,Long>, JpaSpecifi
         group by t.status
         """)
     List<Object[]> countGroupedByStatus(String search, TicketStatus status, TicketPriority priority,
-                                         Long assignedTo, Long createdBy);
+                                         UUID assignedTo, UUID createdBy);
 
     @Query("""
         select t.priority, count(t) from Ticket t
@@ -40,5 +41,5 @@ public interface TicketRepository extends JpaRepository<Ticket,Long>, JpaSpecifi
         group by t.priority
         """)
     List<Object[]> countGroupedByPriority(String search, TicketStatus status, TicketPriority priority,
-                                           Long assignedTo, Long createdBy);
+                                           UUID assignedTo, UUID createdBy);
 }

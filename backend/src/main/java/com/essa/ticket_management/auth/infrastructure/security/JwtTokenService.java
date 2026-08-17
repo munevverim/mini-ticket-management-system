@@ -62,7 +62,7 @@ public class JwtTokenService implements TokenService {
             JWTClaimsSet c = jwt.getJWTClaimsSet();
             if (!config.issuer().equals(c.getIssuer()) || c.getExpirationTime() == null ||
                     !c.getExpirationTime().toInstant().isAfter(clock.instant())) throw new JOSEException("Expired token");
-            return new TokenClaims(Long.valueOf(c.getSubject()), c.getStringClaim("email"),
+            return new TokenClaims(UUID.fromString(c.getSubject()), c.getStringClaim("email"),
                     c.getStringClaim("role"), c.getJWTID(), c.getExpirationTime().toInstant());
         } catch (Exception exception) {
             throw new IllegalArgumentException("Invalid access token", exception);

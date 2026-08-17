@@ -22,7 +22,7 @@ public class TicketReportService {
     private final NamedParameterJdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
-    public TicketReportResponse getReport(LocalDate requestedFrom, LocalDate requestedTo, Long assigneeId) {
+    public TicketReportResponse getReport(LocalDate requestedFrom, LocalDate requestedTo, UUID assigneeId) {
         LocalDate to = requestedTo == null ? LocalDate.now(REPORT_ZONE) : requestedTo;
         LocalDate from = requestedFrom == null ? to.minusDays(29) : requestedFrom;
         if (from.isAfter(to) || from.plusYears(1).isBefore(to)) {
@@ -37,26 +37,26 @@ public class TicketReportService {
 
         Map<String, Object> summaryRow = jdbc.queryForMap("""
                 SELECT COUNT(*) total,
-                       COUNT(*) FILTER (WHERE status='OPEN') open_count,
-                       COUNT(*) FILTER (WHERE status='IN_PROGRESS') in_progress_count,
-                       COUNT(*) FILTER (WHERE status='RESOLVED') resolved_count,
-                       COUNT(*) FILTER (WHERE status='CLOSED') closed_count,
-                       COUNT(*) FILTER (WHERE assigned_to IS NULL) unassigned_count,
-                       COUNT(*) FILTER (WHERE priority IN ('HIGH','CRITICAL')) high_priority_count,
-                       AVG(EXTRACT(EPOCH FROM (first_response_at-created_at))/3600.0)
-                           FILTER (WHERE first_response_at IS NOT NULL) avg_first_response_hours,
-                       AVG(EXTRACT(EPOCH FROM (resolved_at-created_at))/3600.0)
-                           FILTER (WHERE resolved_at IS NOT NULL) avg_resolution_hours,
-                       COUNT(*) FILTER (WHERE first_response_at IS NOT NULL) response_sla_measured,
-                       COUNT(*) FILTER (WHERE first_response_at IS NOT NULL AND first_response_at<=sla_response_due_at) response_sla_met,
-                       COUNT(*) FILTER (WHERE resolved_at IS NOT NULL) resolution_sla_measured,
-                       COUNT(*) FILTER (WHERE resolved_at IS NOT NULL AND resolved_at<=sla_resolution_due_at) resolution_sla_met,
-                       COUNT(*) FILTER (WHERE status<>'CLOSED' AND
-                           ((first_response_at IS NULL AND CURRENT_TIMESTAMP>sla_response_due_at) OR
-                            (resolved_at IS NULL AND CURRENT_TIMESTAMP>sla_resolution_due_at))) active_sla_breached
-                FROM tickets
-                WHERE created_at>=:from AND created_at<:to
-                  AND (:filterAssignee=false OR assigned_to=:assigneeId)
+                       COUNT(*) FILTER (WHERE t.status='OPEN') open_count,
+                       COUNT(*) FILTER (WHERE t.status='IN_PROGRESS') in_progress_count,
+                       COUNT(*) FILTER (WHERE t.status='RESOLVED') resolved_count,
+                       COUNT(*) FILTER (WHERE t.status='CLOSED') closed_count,
+                       COUNT(*) FILTER (WHERE t.assigned_to IS NULL) unassigned_count,
+                       COUNT(*) FILTER (WHERE t.priority IN ('HIGH','CRITICAL')) high_priority_count,
+                       AVG(EXTRACT(EPOCH FROM (s.first_response_at-s.started_at))/3600.0)
+                           FILTER (WHERE s.first_response_at IS NOT NULL) avg_first_response_hours,
+                       AVG(EXTRACT(EPOCH FROM (s.resolved_at-s.started_at))/3600.0)
+                           FILTER (WHERE s.resolved_at IS NOT NULL) avg_resolution_hours,
+                       COUNT(*) FILTER (WHERE s.first_response_at IS NOT NULL) response_sla_measured,
+                       COUNT(*) FILTER (WHERE s.response_state='MET') response_sla_met,
+                       COUNT(*) FILTER (WHERE s.resolved_at IS NOT NULL) resolution_sla_measured,
+                       COUNT(*) FILTER (WHERE s.resolution_state='MET') resolution_sla_met,
+                       COUNT(*) FILTER (WHERE t.status<>'CLOSED' AND
+                           ((s.first_response_at IS NULL AND CURRENT_TIMESTAMP>s.response_due_at) OR
+                            (s.resolved_at IS NULL AND CURRENT_TIMESTAMP>s.resolution_due_at))) active_sla_breached
+                FROM tickets t JOIN ticket_slas s ON s.ticket_id=t.id
+                WHERE t.created_at>=:from AND t.created_at<:to
+                  AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
                 """, params);
 
         long total = number(summaryRow, "total").longValue();
@@ -85,13 +85,14 @@ public class TicketReportService {
 
         List<TicketReportResponse.DailyTrend> trend = jdbc.query("""
                 WITH events AS (
-                    SELECT (created_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 1 created_count, 0 closed_count
-                    FROM tickets WHERE created_at>=:from AND created_at<:to
-                      AND (:filterAssignee=false OR assigned_to=:assigneeId)
+                    SELECT (t.created_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 1 created_count, 0 closed_count
+                    FROM tickets t WHERE t.created_at>=:from AND t.created_at<:to
+                      AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
                     UNION ALL
-                    SELECT (closed_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 0, 1
-                    FROM tickets WHERE closed_at IS NOT NULL AND closed_at>=:from AND closed_at<:to
-                      AND (:filterAssignee=false OR assigned_to=:assigneeId)
+                    SELECT (s.closed_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 0, 1
+                    FROM tickets t JOIN ticket_slas s ON s.ticket_id=t.id
+                    WHERE s.closed_at IS NOT NULL AND s.closed_at>=:from AND s.closed_at<:to
+                      AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
                 )
                 SELECT report_date, SUM(created_count) created_count, SUM(closed_count) closed_count
                 FROM events GROUP BY report_date ORDER BY report_date
@@ -119,7 +120,7 @@ public class TicketReportService {
                   AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
                 GROUP BY u.id,u.name,u.surname ORDER BY total DESC LIMIT 10
                 """, params, (rs, rowNum) -> new TicketReportResponse.AssigneeWorkload(
-                rs.getLong("id"), rs.getString("full_name"), rs.getLong("total"),
+                rs.getObject("id", UUID.class), rs.getString("full_name"), rs.getLong("total"),
                 rs.getLong("open_count"), rs.getLong("in_progress_count"),
                 rs.getLong("resolved_count"), rs.getLong("closed_count")));
 

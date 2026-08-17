@@ -23,6 +23,8 @@ public class TicketQueryService {
     }
     @Transactional(readOnly=true)
     public TicketResponse getTicket(Long id){return tickets.findDetailedById(id).map(mapper::toResponse).orElseThrow(()->new TicketNotFoundException(id));}
+    @Transactional(readOnly=true)
+    public Ticket getTicketEntity(Long id){return tickets.findDetailedById(id).orElseThrow(()->new TicketNotFoundException(id));}
 
     @Transactional(readOnly=true)
     public TicketStatisticsResponse getStatistics(TicketFilter filter) {

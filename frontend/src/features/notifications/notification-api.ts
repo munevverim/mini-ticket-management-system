@@ -7,7 +7,7 @@ export type Notification = {
   title: string;
   message: string;
   ticketId: number | null;
-  actorId: number;
+  actorId: string;
   actorName: string;
   read: boolean;
   createdAt: string;

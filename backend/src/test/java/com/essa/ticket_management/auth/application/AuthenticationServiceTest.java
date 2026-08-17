@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -67,13 +68,14 @@ class AuthenticationServiceTest {
 
     @Test
     void logoutRevokesRefreshAndAccessTokens() {
+        UUID userId = UUID.randomUUID();
         TokenService.TokenClaims claims = new TokenService.TokenClaims(
-                42L, "essa@example.com", "USER", "jti-1", Instant.now().plusSeconds(600));
+                userId, "essa@example.com", "USER", "jti-1", Instant.now().plusSeconds(600));
         when(tokenService.verify("access")).thenReturn(claims);
 
         service.logout("access", "refresh");
 
-        verify(logoutTransactionService).revokeRefreshToken("refresh", 42L);
+        verify(logoutTransactionService).revokeRefreshToken("refresh", userId);
         verify(tokenRevocations).revoke(claims);
     }
 

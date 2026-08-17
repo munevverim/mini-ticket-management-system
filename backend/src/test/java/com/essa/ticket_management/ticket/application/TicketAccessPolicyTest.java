@@ -9,12 +9,14 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static com.essa.ticket_management.TestIds.id;
+import java.util.UUID;
 
 class TicketAccessPolicyTest {
     private final TicketAccessPolicy policy=new TicketAccessPolicy();
-    @Test void creatorAndAssigneeCanView(){Ticket ticket=mock(Ticket.class);User creator=user(1L,Role.USER),assignee=user(2L,Role.USER);when(ticket.getCreatedBy()).thenReturn(creator);when(ticket.getAssignedTo()).thenReturn(assignee);assertTrue(policy.canView(ticket,creator));assertTrue(policy.canView(ticket,assignee));}
-    @Test void managerCanViewUnrelatedTicket(){Ticket ticket=mock(Ticket.class);assertTrue(policy.canView(ticket,user(3L,Role.MANAGER)));}
-    @Test void unrelatedUserIsRejected(){Ticket ticket=mock(Ticket.class);User creator=user(1L,Role.USER);User unrelated=user(2L,Role.USER);when(ticket.getId()).thenReturn(9L);when(ticket.getCreatedBy()).thenReturn(creator);assertThrows(TicketAccessForbiddenException.class,()->policy.requireView(ticket,unrelated));}
-    @Test void closedTicketCannotReceiveComment(){Ticket ticket=mock(Ticket.class);User creator=user(1L,Role.USER);when(ticket.getCreatedBy()).thenReturn(creator);doThrow(new TicketClosedException(5L)).when(ticket).ensureEditable();assertThrows(TicketClosedException.class,()->policy.requireComment(ticket,creator));}
-    private User user(Long id,Role role){User user=mock(User.class);when(user.getId()).thenReturn(id);when(user.getRole()).thenReturn(role);return user;}
+    @Test void creatorAndAssigneeCanView(){Ticket ticket=mock(Ticket.class);User creator=user(id(1),Role.USER),assignee=user(id(2),Role.USER);when(ticket.getCreatedBy()).thenReturn(creator);when(ticket.getAssignedTo()).thenReturn(assignee);assertTrue(policy.canView(ticket,creator));assertTrue(policy.canView(ticket,assignee));}
+    @Test void managerCanViewUnrelatedTicket(){Ticket ticket=mock(Ticket.class);assertTrue(policy.canView(ticket,user(id(3),Role.MANAGER)));}
+    @Test void unrelatedUserIsRejected(){Ticket ticket=mock(Ticket.class);User creator=user(id(1),Role.USER);User unrelated=user(id(2),Role.USER);when(ticket.getId()).thenReturn(9L);when(ticket.getCreatedBy()).thenReturn(creator);assertThrows(TicketAccessForbiddenException.class,()->policy.requireView(ticket,unrelated));}
+    @Test void closedTicketCannotReceiveComment(){Ticket ticket=mock(Ticket.class);User creator=user(id(1),Role.USER);when(ticket.getCreatedBy()).thenReturn(creator);doThrow(new TicketClosedException(5L)).when(ticket).ensureEditable();assertThrows(TicketClosedException.class,()->policy.requireComment(ticket,creator));}
+    private User user(UUID id,Role role){User user=mock(User.class);when(user.getId()).thenReturn(id);when(user.getRole()).thenReturn(role);return user;}
 }

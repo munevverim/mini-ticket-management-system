@@ -6,6 +6,7 @@ import com.essa.ticket_management.comment.infrastructure.persistence.CommentRepo
 import com.essa.ticket_management.comment.mapper.CommentMapper;
 import com.essa.ticket_management.ticket.application.CurrentUserProvider;
 import com.essa.ticket_management.ticket.application.TicketAccessPolicy;
+import com.essa.ticket_management.ticket.application.TicketHistoryService;
 import com.essa.ticket_management.ticket.application.exception.*;
 import com.essa.ticket_management.ticket.domain.Ticket;
 import com.essa.ticket_management.ticket.infrastructure.persistence.TicketRepository;
@@ -17,11 +18,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static com.essa.ticket_management.TestIds.id;
 
 @ExtendWith(MockitoExtension.class)
 class CommentCommandServiceTest {
     @Mock CommentRepository comments; @Mock TicketRepository tickets; @Mock CurrentUserProvider current;
-    @Mock CommentMapper mapper; @Mock TicketAccessPolicy accessPolicy;
+    @Mock CommentMapper mapper; @Mock TicketAccessPolicy accessPolicy; @Mock TicketHistoryService historyService;
     @Mock com.essa.ticket_management.notification.application.NotificationService notificationService; @InjectMocks CommentCommandService service;
     @Test void createsCommentForAuthenticatedUser(){
         Ticket ticket=mock(Ticket.class); User user=mock(User.class); CommentResponse response=mock(CommentResponse.class);

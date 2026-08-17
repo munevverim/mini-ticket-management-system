@@ -1,2 +1,2 @@
 import {TicketEditForm} from "@/features/tickets/components/ticket-edit-form";import {PageHeading} from "@/features/tickets/components/ticket-ui";
-export default async function EditTicketPage({params}:{params:Promise<{id:string}>}){const {id}=await params;return <div className="mx-auto max-w-[900px]"><PageHeading title="Talebi Güncelle" description={`Talepler › TAL-${id} › Güncelle`}/><div className="mt-5"><TicketEditForm id={Number(id)}/></div></div>}
+export default async function EditTicketPage({params}:{params:Promise<{id:string}>}){const {id}=await params;return <div className="mx-auto max-w-[900px]"><PageHeading title="Talebi Güncelle" description={`Talepler › TAL-${id} › Güncelle`}/><div className="mt-5"><TicketEditForm id={id}/></div></div>}

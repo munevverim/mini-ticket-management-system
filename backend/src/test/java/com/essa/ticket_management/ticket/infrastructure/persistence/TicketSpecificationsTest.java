@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static com.essa.ticket_management.TestIds.id;
 
 class TicketSpecificationsTest {
 
@@ -21,7 +22,7 @@ class TicketSpecificationsTest {
 
     @Test
     void buildsSpecificationWithOnlySomeFiltersPresent() {
-        var filter = new TicketFilter(null, TicketStatus.OPEN, null, null, 12L);
+        var filter = new TicketFilter(null, TicketStatus.OPEN, null, null, id(12));
 
         var specification = assertDoesNotThrow(() -> TicketSpecifications.from(filter));
 
@@ -31,7 +32,7 @@ class TicketSpecificationsTest {
     @Test
     void buildsSpecificationWithEveryFilterPresent() {
         var filter = new TicketFilter("sunucu", TicketStatus.IN_PROGRESS,
-                TicketPriority.HIGH, 7L, 12L);
+                TicketPriority.HIGH, id(7), id(12));
 
         var specification = assertDoesNotThrow(() -> TicketSpecifications.from(filter));
 

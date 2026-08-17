@@ -16,10 +16,10 @@ export type TicketReport = {
   byPriority: ReportDistribution[];
   dailyTrend: { date: string; created: number; closed: number }[];
   aging: { key: string; count: number }[];
-  assigneeWorkload: { userId: number; name: string; total: number; open: number; inProgress: number; resolved: number; closed: number }[];
+  assigneeWorkload: { userId: string; name: string; total: number; open: number; inProgress: number; resolved: number; closed: number }[];
   oldestOpenTickets: { id: number; title: string; priority: string; status: string; assigneeName: string | null; createdAt: string; ageDays: number }[];
 };
 
-export async function getTicketReport(params: { from: string; to: string; assigneeId?: number }) {
+export async function getTicketReport(params: { from: string; to: string; assigneeId?: string }) {
   return (await apiClient.get<TicketReport>("/reports/tickets", { params })).data;
 }

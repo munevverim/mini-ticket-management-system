@@ -1,6 +1,6 @@
 package com.essa.ticket_management.user.domain;
 
-import com.essa.ticket_management.shared.persistence.BaseEntity;
+import com.essa.ticket_management.shared.persistence.UuidBaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "users", uniqueConstraints = @UniqueConstraint(name = "uk_users_email", columnNames = "email"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class User extends BaseEntity {
+public class User extends UuidBaseEntity {
     @Column(nullable = false, length = 100)
     private String name;
 
