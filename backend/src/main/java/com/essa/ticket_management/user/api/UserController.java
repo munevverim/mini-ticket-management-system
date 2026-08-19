@@ -5,6 +5,7 @@ import com.essa.ticket_management.user.api.dto.UserResponse;
 import com.essa.ticket_management.user.application.UserQueryService;
 import com.essa.ticket_management.user.application.UserCommandService;
 import com.essa.ticket_management.user.api.dto.UpdateProfileRequest;
+import com.essa.ticket_management.user.api.dto.ChangePasswordRequest;
 import com.essa.ticket_management.user.api.dto.UpdateUserRoleRequest;
 import jakarta.validation.Valid;
 import com.essa.ticket_management.ticket.application.CurrentUserProvider;
@@ -31,6 +32,11 @@ public class UserController {
 
     @PatchMapping("/me")
     public UserResponse updateCurrentUser(@Valid @RequestBody UpdateProfileRequest request) { return userCommandService.updateProfile(currentUserProvider.get(),request); }
+
+    @PatchMapping("/me/password")
+    public void changeCurrentUserPassword(@Valid @RequestBody ChangePasswordRequest request) {
+        userCommandService.changePassword(currentUserProvider.get(), request);
+    }
 
     @PatchMapping("/{id}/role")
     public UserResponse updateUserRole(@PathVariable UUID id, @Valid @RequestBody UpdateUserRoleRequest request) {

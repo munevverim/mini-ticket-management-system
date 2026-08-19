@@ -2,9 +2,9 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCurrentUser } from "@/features/users/current-user";
-import { createTicket, getTicketCategories, getUsers } from "../ticket-api";
+import { createTicket, getTicketCategories, getUsers, newIdempotencyKey } from "../ticket-api";
 import type { TicketPriority } from "../types";
 import { Field, inputClass } from "./ticket-ui";
 
@@ -15,6 +15,7 @@ export function CreateTicketForm() {
   const users = useQuery({ queryKey: ["users"], queryFn: getUsers, enabled: canAssign });
   const categories = useQuery({ queryKey: ["ticket-categories"], queryFn: getTicketCategories });
   const [form, setForm] = useState({ categoryId: "", subcategoryId: "", title: "", description: "", priority: "MEDIUM" as TicketPriority, assigneeId: "" });
+  const idempotencyKey = useRef(newIdempotencyKey());
   const selectedCategory = categories.data?.find(item => item.id === Number(form.categoryId));
   const mutation = useMutation({
     mutationFn: () => createTicket({
@@ -24,15 +25,15 @@ export function CreateTicketForm() {
       categoryId: Number(form.categoryId),
       subcategoryId: Number(form.subcategoryId),
       assigneeId: form.assigneeId || undefined,
-    }),
+    }, idempotencyKey.current),
     onSuccess: ticket => router.push(`/tickets/${ticket.id}`),
   });
-  const set = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
+  const set = (key: keyof typeof form, value: string) => { idempotencyKey.current = newIdempotencyKey(); setForm(current => ({ ...current, [key]: value })); };
 
   return <form onSubmit={event => { event.preventDefault(); mutation.mutate(); }} className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
     <div className="grid gap-5 md:grid-cols-2">
       <Field label="Kategori" required>
-        <select required value={form.categoryId} disabled={categories.isLoading} onChange={event => setForm(current => ({ ...current, categoryId: event.target.value, subcategoryId: "" }))} className={inputClass}>
+        <select required value={form.categoryId} disabled={categories.isLoading} onChange={event => { idempotencyKey.current = newIdempotencyKey(); setForm(current => ({ ...current, categoryId: event.target.value, subcategoryId: "" })); }} className={inputClass}>
           <option value="" disabled>Kategori seçin</option>
           {categories.data?.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
         </select>

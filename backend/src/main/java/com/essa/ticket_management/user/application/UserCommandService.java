@@ -1,10 +1,13 @@
 package com.essa.ticket_management.user.application;
 
 import com.essa.ticket_management.user.api.dto.UpdateProfileRequest;
+import com.essa.ticket_management.user.api.dto.ChangePasswordRequest;
 import com.essa.ticket_management.user.api.dto.UpdateUserRoleRequest;
 import com.essa.ticket_management.user.api.dto.UserResponse;
 import com.essa.ticket_management.user.application.exception.UserNotFoundException;
 import com.essa.ticket_management.user.application.exception.UserRoleChangeForbiddenException;
+import com.essa.ticket_management.user.application.exception.CurrentPasswordInvalidException;
+import com.essa.ticket_management.user.application.exception.PasswordUnchangedException;
 import com.essa.ticket_management.user.domain.Role;
 import com.essa.ticket_management.user.domain.User;
 import com.essa.ticket_management.user.infrastructure.persistence.UserRepository;
@@ -13,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
@@ -22,11 +26,30 @@ public class UserCommandService {
     private static final Logger log = LoggerFactory.getLogger(UserCommandService.class);
     private final UserMapper mapper;
     private final UserRepository users;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional
     public UserResponse updateProfile(User user, UpdateProfileRequest request) {
-        user.updateProfile(request.name(), request.surname());
-        return mapper.toResponse(user);
+        User managedUser = getManagedUser(user.getId());
+        managedUser.updateProfile(request.name(), request.surname());
+        return mapper.toResponse(managedUser);
+    }
+
+    @Transactional
+    public void changePassword(User user, ChangePasswordRequest request) {
+        User managedUser = getManagedUser(user.getId());
+        if (!passwordEncoder.matches(request.currentPassword(), managedUser.getPasswordHash())) {
+            throw new CurrentPasswordInvalidException();
+        }
+        if (passwordEncoder.matches(request.newPassword(), managedUser.getPasswordHash())) {
+            throw new PasswordUnchangedException();
+        }
+        managedUser.changePassword(passwordEncoder.encode(request.newPassword()));
+        log.info("User password changed. userId={}", managedUser.getId());
+    }
+
+    private User getManagedUser(UUID userId) {
+        return users.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
     }
 
     @Transactional

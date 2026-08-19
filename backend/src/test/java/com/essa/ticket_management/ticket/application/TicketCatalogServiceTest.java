@@ -2,6 +2,8 @@ package com.essa.ticket_management.ticket.application;
 
 import com.essa.ticket_management.ticket.api.dto.CreateTicketCategoryRequest;
 import com.essa.ticket_management.ticket.api.dto.CreateTicketSubcategoryRequest;
+import com.essa.ticket_management.ticket.application.exception.InvalidTicketCategoryException;
+import com.essa.ticket_management.ticket.application.exception.TicketCategoryConflictException;
 import com.essa.ticket_management.ticket.domain.TicketCategory;
 import com.essa.ticket_management.ticket.domain.TicketSubcategory;
 import com.essa.ticket_management.ticket.infrastructure.persistence.TicketCategoryRepository;
@@ -16,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -50,5 +53,20 @@ class TicketCatalogServiceTest {
         verify(subcategories).save(captor.capture());
         assertEquals("IZIN_TALEBI", captor.getValue().getCode());
         assertEquals("İzin Talebi", captor.getValue().getName());
+    }
+    @Test
+    void rejectsDuplicateCategoryWithTypedApiException() {
+        when(categories.existsByCodeIgnoreCase("TECHNICAL")).thenReturn(true);
+
+        assertThrows(TicketCategoryConflictException.class,
+                () -> service.createCategory(new CreateTicketCategoryRequest("technical", "Technical", 0)));
+    }
+
+    @Test
+    void rejectsMissingCategorySelectionWithTypedApiException() {
+        when(categories.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(InvalidTicketCategoryException.class,
+                () -> service.requireActiveSelection(99L, 10L));
     }
 }

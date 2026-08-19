@@ -58,6 +58,10 @@ app:
       max-batches-per-run: ${OUTBOX_CLEANUP_MAX_BATCHES:20}
       cron: ${OUTBOX_CLEANUP_CRON:0 0 3 * * *}
       zone: ${OUTBOX_CLEANUP_ZONE:UTC}
+  idempotency:
+    retention-days: ${IDEMPOTENCY_RETENTION_DAYS:7}
+    cleanup-cron: ${IDEMPOTENCY_CLEANUP_CRON:0 0 4 * * *}
+    cleanup-zone: ${IDEMPOTENCY_CLEANUP_ZONE:UTC}
   sla:
     monitoring:
       interval: ${SLA_MONITORING_INTERVAL:60000}
@@ -65,6 +69,19 @@ app:
 
 
 security:
+
+  login-protection:
+    identity-secret: ${LOGIN_PROTECTION_SECRET:${JWT_SECRET}}
+    trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
+    account:
+      max-attempts: ${LOGIN_ACCOUNT_MAX_ATTEMPTS:5}
+      window: ${LOGIN_ACCOUNT_WINDOW:15m}
+      initial-block: ${LOGIN_ACCOUNT_INITIAL_BLOCK:30s}
+      max-block: ${LOGIN_ACCOUNT_MAX_BLOCK:15m}
+    ip:
+      max-attempts: ${LOGIN_IP_MAX_ATTEMPTS:20}
+      window: ${LOGIN_IP_WINDOW:1m}
+      block: ${LOGIN_IP_BLOCK:1m}
 
   jwt:
     secret: ${JWT_SECRET}

@@ -13,6 +13,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Locale;
 
@@ -20,12 +22,14 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class AuthenticationService {
     private static final Logger log = LoggerFactory.getLogger(AuthenticationService.class);
+    private static final String DUMMY_PASSWORD_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
     private final TokenRevocationService tokenRevocationService;
     private final LogoutTransactionService logoutTransactionService;
+    private final LoginProtectionService loginProtection;
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
@@ -42,15 +46,21 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.email()))
-                .orElseThrow(InvalidCredentialsException::new);
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+    public AuthResponse login(LoginRequest request, String clientIp) {
+        String email = normalizeEmail(request.email());
+        loginProtection.requireAllowed(email, clientIp);
+        User user = userRepository.findByEmailIgnoreCase(email).orElse(null);
+        String passwordHash = user == null ? DUMMY_PASSWORD_HASH : user.getPasswordHash();
+        boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash);
+        if (user == null || !passwordMatches) {
+            loginProtection.recordFailure(email, clientIp);
             log.warn("Login rejected. reason=invalid_credentials");
             throw new InvalidCredentialsException();
         }
+        AuthResponse response = tokens(user, refreshTokenService.issue(user).value());
+        clearFailuresAfterCommit(email);
         log.info("User authenticated. userId={}, role={}", user.getId(), user.getRole());
-        return tokens(user, refreshTokenService.issue(user).value());
+        return response;
     }
 
     @Transactional
@@ -82,4 +92,14 @@ public class AuthenticationService {
     }
 
     private String normalizeEmail(String email) { return email.trim().toLowerCase(Locale.ROOT); }
+
+    private void clearFailuresAfterCommit(String email) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            loginProtection.recordSuccess(email);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { loginProtection.recordSuccess(email); }
+        });
+    }
 }

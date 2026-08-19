@@ -7,7 +7,7 @@ import {
   Lock,
   PlayCircle,
 } from "lucide-react";
-import { changeTicketStatus, getTicket } from "../ticket-api";
+import { changeTicketStatus, getSubtasks, getTicket } from "../ticket-api";
 import type { TicketStatus } from "../types";
 import { useCurrentUser } from "@/features/users/current-user";
 import { StatusBadge } from "./ticket-ui";
@@ -35,6 +35,10 @@ export function TicketStatusTransition({ id }: { id: string }) {
     queryKey: ["ticket", id],
     queryFn: () => getTicket(id),
   });
+  const { data: subtasks = [] } = useQuery({
+    queryKey: ["subtasks", id],
+    queryFn: () => getSubtasks(id),
+  });
   const mutation = useMutation({
     mutationFn: (status: TicketStatus) => changeTicketStatus(id, status),
     onSuccess: (data) => {
@@ -49,6 +53,8 @@ export function TicketStatusTransition({ id }: { id: string }) {
   const creator = user.id === ticket.createdBy.id;
   const assignee = user.id === ticket.assignedTo?.id;
   const hasAssignee = !!ticket.assignedTo;
+  const blockingSubtasks = subtasks.filter(item => item.status === "TODO" || item.status === "IN_PROGRESS");
+  const blockedBySubtasks = (target === "RESOLVED" || target === "CLOSED") && blockingSubtasks.length > 0;
   const allowed =
     ticket.status === "RESOLVED"
       ? privileged || creator
@@ -97,6 +103,11 @@ export function TicketStatusTransition({ id }: { id: string }) {
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
           Ticket işleme alınmadan önce bir kullanıcıya atanmalıdır.
         </p>
+      ) : blockedBySubtasks ? (
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <p className="font-semibold">Ticket ilerletilemez.</p>
+          <p className="mt-1">Önce {blockingSubtasks.length} aktif alt görevi tamamlayın veya iptal edin.</p>
+        </div>
       ) : allowed && target ? (
         <div className="mt-5 flex flex-col justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center">
           <p className="text-sm text-blue-800">

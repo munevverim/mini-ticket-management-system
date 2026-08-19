@@ -16,12 +16,7 @@ public class NotificationMessageConsumer {
 
     @RabbitListener(queues = RabbitNotificationConfig.QUEUE)
     public void consume(NotificationMessage message) {
-        try {
-            messagingTemplate.convertAndSendToUser(message.recipientId().toString(), "/queue/notifications", message.notification());
-            log.debug("Notification delivered to WebSocket. notificationId={}, recipientId={}, type={}", message.notification().id(), message.recipientId(), message.notification().type());
-        } catch (RuntimeException exception) {
-            log.error("Notification could not be delivered to WebSocket. notificationId={}, recipientId={}", message.notification().id(), message.recipientId(), exception);
-            throw exception;
-        }
+        messagingTemplate.convertAndSendToUser(message.recipientId().toString(), "/queue/notifications", message.notification());
+        log.debug("Notification delivered to WebSocket. notificationId={}, recipientId={}, type={}", message.notification().id(), message.recipientId(), message.notification().type());
     }
 }

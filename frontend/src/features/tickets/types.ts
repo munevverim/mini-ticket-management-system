@@ -1,6 +1,7 @@
 export type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
 export type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export type UserRole = "USER" | "MANAGER" | "ADMIN";
+export type SubtaskStatus = "TODO" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 
 export type TicketUser = { id: string; name: string; surname: string; email: string };
 export type TicketSubcategory = { id: number; code: string; name: string };
@@ -26,8 +27,29 @@ export type TicketStatistics = { total: number; byStatus: Partial<Record<TicketS
 export type User = TicketUser & { role: UserRole; createdAt: string; updatedAt: string };
 export type TicketHistoryEvent = {
   id: number;
-  eventType: "CREATED" | "UPDATED" | "ASSIGNED" | "STATUS_CHANGED" | "COMMENT_ADDED" | "DELETED";
+  eventType: "CREATED" | "UPDATED" | "ASSIGNED" | "STATUS_CHANGED" | "COMMENT_ADDED" | "REOPENED" | "DELETED";
   actor: TicketUser;
+  oldValue: string | null;
+  newValue: string | null;
+  details: string | null;
+  occurredAt: string;
+};
+export type Subtask = {
+  id: number;
+  ticketId: number;
+  title: string;
+  description: string | null;
+  status: SubtaskStatus;
+  createdBy: TicketUser;
+  assignedTo: TicketUser | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export type SubtaskHistoryEvent = {
+  id: number;
+  eventType: "CREATED" | "UPDATED" | "ASSIGNED" | "UNASSIGNED" | "STATUS_CHANGED" | "COMPLETED" | "REOPENED" | "CANCELLED" | "DELETED";
+  actor: TicketUser | null;
   oldValue: string | null;
   newValue: string | null;
   occurredAt: string;

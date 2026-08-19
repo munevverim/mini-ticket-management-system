@@ -1,7 +1,10 @@
 package com.essa.ticket_management.sla.application;
 
-public class TicketSlaNotFoundException extends IllegalStateException {
+import com.essa.ticket_management.shared.exception.ApiException;
+import com.essa.ticket_management.shared.exception.ErrorCode;
+
+public class TicketSlaNotFoundException extends ApiException {
     public TicketSlaNotFoundException(Long ticketId) {
-        super("No SLA tracking record found for ticket " + ticketId);
+        super(ErrorCode.TICKET_SLA_NOT_FOUND, "error.sla.ticket-not-found", ticketId);
     }
 }

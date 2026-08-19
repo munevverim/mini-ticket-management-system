@@ -4,6 +4,7 @@ import com.essa.ticket_management.ticket.api.dto.*;
 import com.essa.ticket_management.ticket.application.exception.TicketOperationForbiddenException;
 import com.essa.ticket_management.ticket.domain.*;
 import com.essa.ticket_management.ticket.infrastructure.persistence.TicketRepository;
+import com.essa.ticket_management.ticket.infrastructure.persistence.SubtaskRepository;
 import com.essa.ticket_management.ticket.mapper.TicketMapper;
 import com.essa.ticket_management.sla.application.SlaTrackingService;
 import com.essa.ticket_management.user.domain.*;
@@ -22,7 +23,9 @@ class TicketCommandServiceTest {
     @Mock TicketRepository tickets; @Mock UserRepository users; @Mock CurrentUserProvider current;
     @Mock TicketMapper mapper; @Mock com.essa.ticket_management.notification.application.NotificationService notificationService;
     @Mock SlaTrackingService slaTrackingService; @Mock TicketCatalogService catalogService;
-    @Mock TicketHistoryService historyService; @InjectMocks TicketCommandService service;
+    @Mock TicketHistoryService historyService; @Spy TicketAccessPolicy accessPolicy=new TicketAccessPolicy();
+    @Mock SubtaskRepository subtasks;
+    @InjectMocks TicketCommandService service;
     @Test void managerCanCreateAndAssignTicketAtomically(){
         User manager=mock(User.class), assignee=mock(User.class);
         when(manager.getRole()).thenReturn(Role.MANAGER); when(manager.getId()).thenReturn(id(1));
@@ -41,7 +44,7 @@ class TicketCommandServiceTest {
         verify(notificationService).ticketAssigned(ticket.getValue(),manager,assignee);
     }
     @Test void userCannotAssignWhileCreatingTicket(){
-        User actor=mock(User.class); when(actor.getRole()).thenReturn(Role.USER); when(actor.getId()).thenReturn(id(2)); when(current.get()).thenReturn(actor);
+        User actor=mock(User.class); when(actor.getRole()).thenReturn(Role.USER); when(current.get()).thenReturn(actor);
         assertThrows(TicketOperationForbiddenException.class,()->service.create(new CreateTicketRequest("Title","Description",TicketPriority.LOW,1L,11L,id(3))));
         verifyNoInteractions(tickets,notificationService);
     }
@@ -84,5 +87,63 @@ class TicketCommandServiceTest {
 
         verify(ticket).changeStatus(TicketStatus.IN_PROGRESS);
         verify(slaTrackingService).recordStatusTransition(ticket,TicketStatus.IN_PROGRESS,assignee);
+    }
+    @Test void ticketWithIncompleteSubtasksCannotBeClosed(){
+        User creator=mock(User.class); Ticket ticket=mock(Ticket.class);
+        when(ticket.getCreatedBy()).thenReturn(creator);
+        when(ticket.getStatus()).thenReturn(TicketStatus.RESOLVED);
+        when(creator.getId()).thenReturn(id(1)); when(creator.getRole()).thenReturn(Role.USER);
+        when(tickets.findDetailedByIdForUpdate(15L)).thenReturn(Optional.of(ticket)); when(current.get()).thenReturn(creator);
+        when(subtasks.existsByTicketIdAndStatusIn(eq(15L), anyCollection())).thenReturn(true);
+
+        assertThrows(com.essa.ticket_management.ticket.application.exception.TicketHasIncompleteSubtasksException.class,
+                () -> service.changeStatus(15L, new ChangeTicketStatusRequest(TicketStatus.CLOSED)));
+
+        verify(ticket, never()).changeStatus(any());
+        verifyNoInteractions(slaTrackingService, historyService, notificationService);
+    }
+    @Test void ticketWithIncompleteSubtasksCannotBeResolved(){
+        User assignee=mock(User.class); Ticket ticket=mock(Ticket.class);
+        when(ticket.getAssignedTo()).thenReturn(assignee);
+        when(ticket.getStatus()).thenReturn(TicketStatus.IN_PROGRESS);
+        when(assignee.getId()).thenReturn(id(2)); when(assignee.getRole()).thenReturn(Role.USER);
+        when(tickets.findDetailedByIdForUpdate(16L)).thenReturn(Optional.of(ticket)); when(current.get()).thenReturn(assignee);
+        when(subtasks.existsByTicketIdAndStatusIn(eq(16L), anyCollection())).thenReturn(true);
+
+        assertThrows(com.essa.ticket_management.ticket.application.exception.TicketHasIncompleteSubtasksException.class,
+                () -> service.changeStatus(16L, new ChangeTicketStatusRequest(TicketStatus.RESOLVED)));
+
+        verify(ticket, never()).changeStatus(any());
+        verifyNoInteractions(slaTrackingService, historyService, notificationService);
+    }
+    @Test void creatorCanReopenTicketWithWriteLockAndTrimmedReason(){
+        User creator=mock(User.class); Ticket ticket=mock(Ticket.class); TicketResponse response=mock(TicketResponse.class);
+        when(ticket.getCreatedBy()).thenReturn(creator); when(ticket.getId()).thenReturn(12L);
+        when(creator.getId()).thenReturn(id(1)); when(creator.getRole()).thenReturn(Role.USER);
+        when(tickets.findDetailedByIdForUpdate(12L)).thenReturn(Optional.of(ticket)); when(current.get()).thenReturn(creator);
+        when(mapper.toResponse(ticket)).thenReturn(response);
+
+        TicketResponse result=service.reopen(12L,new ReopenTicketRequest("  Sorun devam ediyor  "));
+
+        assertSame(response,result);
+        verify(tickets).findDetailedByIdForUpdate(12L);
+        verify(tickets,never()).findDetailedById(12L);
+        verify(accessPolicy).requireReopen(ticket,creator);
+        verify(ticket).reopen();
+        verify(slaTrackingService).recordReopen(ticket,creator);
+        verify(historyService).recordReopen(ticket,creator,"Sorun devam ediyor");
+        verify(notificationService).ticketReopened(ticket,creator,"Sorun devam ediyor");
+    }
+    @Test void unauthorizedReopenDoesNotChangeTicketOrCreateSideEffects(){
+        User creator=mock(User.class),assignee=mock(User.class); Ticket ticket=mock(Ticket.class);
+        when(ticket.getCreatedBy()).thenReturn(creator); when(ticket.getId()).thenReturn(12L);
+        when(creator.getId()).thenReturn(id(1)); when(assignee.getId()).thenReturn(id(2)); when(assignee.getRole()).thenReturn(Role.USER);
+        when(tickets.findDetailedByIdForUpdate(12L)).thenReturn(Optional.of(ticket)); when(current.get()).thenReturn(assignee);
+
+        assertThrows(com.essa.ticket_management.ticket.application.exception.TicketReopenForbiddenException.class,
+                ()->service.reopen(12L,new ReopenTicketRequest("Sorun devam ediyor")));
+
+        verify(ticket,never()).reopen();
+        verifyNoInteractions(slaTrackingService,historyService,notificationService);
     }
 }

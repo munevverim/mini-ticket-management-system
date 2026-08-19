@@ -18,7 +18,18 @@ public class TicketHistoryService {
     private final Clock clock;
 
     public void record(Ticket ticket, User actor, TicketHistoryEventType type, String oldValue, String newValue) {
-        history.save(new TicketHistory(ticket, actor, type, trim(oldValue), trim(newValue), clock.instant()));
+        record(ticket, actor, type, oldValue, newValue, null);
+    }
+
+    public void record(Ticket ticket, User actor, TicketHistoryEventType type,
+                       String oldValue, String newValue, String details) {
+        history.save(new TicketHistory(ticket, actor, type, trim(oldValue), trim(newValue),
+                trim(details), clock.instant()));
+    }
+
+    public void recordReopen(Ticket ticket, User actor, String reason) {
+        record(ticket, actor, TicketHistoryEventType.REOPENED,
+                TicketStatus.CLOSED.name(), TicketStatus.OPEN.name(), reason);
     }
 
     @Transactional(readOnly = true)
@@ -27,7 +38,7 @@ public class TicketHistoryService {
                 .map(item -> new TicketHistoryResponse(item.getId(), item.getEventType(),
                         new TicketUserResponse(item.getActor().getId(), item.getActor().getName(),
                                 item.getActor().getSurname(), item.getActor().getEmail()),
-                        item.getOldValue(), item.getNewValue(), item.getOccurredAt()))
+                        item.getOldValue(), item.getNewValue(), item.getDetails(), item.getOccurredAt()))
                 .toList();
     }
 

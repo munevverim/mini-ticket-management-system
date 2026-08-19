@@ -11,7 +11,7 @@ function accessToken() {
 
 export function useNotificationCenter() {
   const queryClient = useQueryClient();
-  const notifications = useQuery({ queryKey: ["notifications"], queryFn: getNotifications });
+  const notifications = useQuery({ queryKey: ["notifications", "preview"], queryFn: () => getNotifications(0, 5) });
   const unread = useQuery({ queryKey: ["notifications", "unread"], queryFn: getUnreadNotificationCount });
   const markRead = useMutation({
     mutationFn: markNotificationRead,
@@ -41,6 +41,7 @@ export function useNotificationCenter() {
 
   return {
     notifications: notifications.data?.content ?? [],
+    total: notifications.data?.totalElements ?? 0,
     unread: unread.data ?? 0,
     markRead: (id: number) => markRead.mutate(id),
   };

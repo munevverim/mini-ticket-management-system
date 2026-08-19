@@ -3,6 +3,7 @@ import type { AuthResponse, LoginInput, RegisterInput } from "./types";
 
 export async function login(input: LoginInput) {
   const { data } = await apiClient.post<AuthResponse>("/auth/login", { email: input.email, password: input.password });
+  clearStoredAuthTokens();
   const storage = input.rememberMe ? localStorage : sessionStorage;
   storage.setItem("accessToken", data.accessToken);
   storage.setItem("refreshToken", data.refreshToken);

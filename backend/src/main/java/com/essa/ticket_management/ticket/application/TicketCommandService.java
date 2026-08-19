@@ -5,7 +5,9 @@ import com.essa.ticket_management.ticket.application.exception.*;
 import com.essa.ticket_management.ticket.domain.Ticket;
 import com.essa.ticket_management.ticket.domain.TicketStatus;
 import com.essa.ticket_management.ticket.domain.TicketHistoryEventType;
+import com.essa.ticket_management.ticket.domain.SubtaskStatus;
 import com.essa.ticket_management.ticket.infrastructure.persistence.TicketRepository;
+import com.essa.ticket_management.ticket.infrastructure.persistence.SubtaskRepository;
 import com.essa.ticket_management.ticket.mapper.TicketMapper;
 import com.essa.ticket_management.user.application.exception.UserNotFoundException;
 import com.essa.ticket_management.user.domain.*;
@@ -29,17 +31,15 @@ public class TicketCommandService {
     private final SlaTrackingService slaTrackingService;
     private final TicketCatalogService catalogService;
     private final TicketHistoryService historyService;
+    private final TicketAccessPolicy accessPolicy;
+    private final SubtaskRepository subtasks;
 
     @Transactional
     public TicketResponse create(CreateTicketRequest request) {
         User actor=currentUserProvider.get();
         User assignee = null;
         if (request.assigneeId() != null) {
-            if (actor.getRole() != Role.MANAGER && actor.getRole() != Role.ADMIN) {
-                log.warn("Ticket creation with assignee denied. actorId={}, role={}, assigneeId={}",
-                        actor.getId(), actor.getRole(), request.assigneeId());
-                throw new TicketOperationForbiddenException(null);
-            }
+            accessPolicy.requireAssign(null, actor);
             assignee = users.findById(request.assigneeId())
                     .orElseThrow(() -> new UserNotFoundException(request.assigneeId()));
         }
@@ -62,7 +62,7 @@ public class TicketCommandService {
     }
     @Transactional
     public TicketResponse update(Long id,UpdateTicketRequest request) {
-        Ticket ticket=find(id); User actor=currentUserProvider.get(); ensureOwnerOrAdmin(ticket,actor);
+        Ticket ticket=find(id); User actor=currentUserProvider.get(); accessPolicy.requireUpdate(ticket,actor);
         var selection = catalogService.requireActiveSelection(request.categoryId(), request.subcategoryId());
         String oldValue = ticket.getTitle() + " | " + ticket.getPriority() + " | " + ticket.getCategory().getName() + " / " + ticket.getSubcategory().getName();
         ticket.update(request.title().trim(),request.description().trim(),request.priority(), selection.category(), selection.subcategory());
@@ -74,7 +74,7 @@ public class TicketCommandService {
     }
     @Transactional
     public void delete(Long id) {
-        Ticket ticket=find(id); User actor=currentUserProvider.get(); ensureOwnerOrAdmin(ticket,actor); ticket.ensureEditable();
+        Ticket ticket=find(id); User actor=currentUserProvider.get(); accessPolicy.requireDelete(ticket,actor); ticket.ensureEditable();
         historyService.record(ticket, actor, TicketHistoryEventType.DELETED, ticket.getStatus().name(), null);
         notificationService.ticketDeleted(ticket,actor); tickets.delete(ticket);
         log.info("Ticket deleted. ticketId={}, actorId={}", ticket.getId(), actor.getId());
@@ -82,10 +82,7 @@ public class TicketCommandService {
     @Transactional
     public TicketResponse assign(Long id,AssignTicketRequest request) {
         Ticket ticket=findForUpdate(id); User actor=currentUserProvider.get();
-        if(actor.getRole()!=Role.MANAGER && actor.getRole()!=Role.ADMIN) {
-            log.warn("Ticket assignment denied. ticketId={}, actorId={}, role={}", id, actor.getId(), actor.getRole());
-            throw new TicketOperationForbiddenException(id);
-        }
+        accessPolicy.requireAssign(id, actor);
         User previousAssignee = ticket.getAssignedTo();
         User assignee=users.findById(request.userId()).orElseThrow(()->new UserNotFoundException(request.userId()));
         ticket.assignTo(assignee);
@@ -98,7 +95,12 @@ public class TicketCommandService {
     }
     @Transactional
     public TicketResponse changeStatus(Long id,ChangeTicketStatusRequest request) {
-        Ticket ticket=findForUpdate(id); User actor=currentUserProvider.get(); ensureStatusPermission(ticket,actor,request.status());
+        Ticket ticket=findForUpdate(id); User actor=currentUserProvider.get(); accessPolicy.requireStatusChange(ticket,actor,request.status());
+        if ((request.status() == TicketStatus.RESOLVED || request.status() == TicketStatus.CLOSED)
+                && subtasks.existsByTicketIdAndStatusIn(id,
+                java.util.Set.of(SubtaskStatus.TODO, SubtaskStatus.IN_PROGRESS))) {
+            throw new TicketHasIncompleteSubtasksException(id);
+        }
         TicketStatus previousStatus = ticket.getStatus();
         ticket.changeStatus(request.status());
         historyService.record(ticket, actor, TicketHistoryEventType.STATUS_CHANGED, previousStatus.name(), request.status().name());
@@ -107,28 +109,20 @@ public class TicketCommandService {
         log.info("Ticket status changed. ticketId={}, actorId={}, from={}, to={}", ticket.getId(), actor.getId(), previousStatus, request.status());
         return mapper.toResponse(ticket);
     }
+    @Transactional
+    public TicketResponse reopen(Long id, ReopenTicketRequest request) {
+        Ticket ticket = findForUpdate(id);
+        User actor = currentUserProvider.get();
+        accessPolicy.requireReopen(ticket, actor);
+        String reason = request.reason().trim();
+        ticket.reopen();
+        slaTrackingService.recordReopen(ticket, actor);
+        historyService.recordReopen(ticket, actor, reason);
+        notificationService.ticketReopened(ticket, actor, reason);
+        log.info("Ticket reopened. ticketId={}, actorId={}, reasonLength={}",
+                ticket.getId(), actor.getId(), reason.length());
+        return mapper.toResponse(ticket);
+    }
     private Ticket find(Long id){return tickets.findDetailedById(id).orElseThrow(()->new TicketNotFoundException(id));}
     private Ticket findForUpdate(Long id){return tickets.findDetailedByIdForUpdate(id).orElseThrow(()->new TicketNotFoundException(id));}
-    private void ensureOwnerOrAdmin(Ticket ticket,User actor){
-        if(actor.getRole()!=Role.ADMIN && !ticket.getCreatedBy().getId().equals(actor.getId())) {
-            log.warn("Ticket operation denied. ticketId={}, actorId={}, role={}", ticket.getId(), actor.getId(), actor.getRole());
-            throw new TicketOperationForbiddenException(ticket.getId());
-        }
-    }
-    private void ensureStatusPermission(Ticket ticket,User actor,com.essa.ticket_management.ticket.domain.TicketStatus target){
-        boolean managerOrAdmin=actor.getRole()==Role.MANAGER||actor.getRole()==Role.ADMIN;
-        boolean creator=ticket.getCreatedBy().getId().equals(actor.getId());
-        boolean assignee=ticket.getAssignedTo()!=null&&ticket.getAssignedTo().getId().equals(actor.getId());
-        boolean allowed=switch(ticket.getStatus()){
-            case OPEN -> target==com.essa.ticket_management.ticket.domain.TicketStatus.IN_PROGRESS&&(managerOrAdmin||assignee);
-            case IN_PROGRESS -> target==com.essa.ticket_management.ticket.domain.TicketStatus.RESOLVED&&(managerOrAdmin||assignee);
-            case RESOLVED -> target==com.essa.ticket_management.ticket.domain.TicketStatus.CLOSED&&(managerOrAdmin||creator);
-            case CLOSED -> false;
-        };
-        if(!allowed) {
-            log.warn("Ticket status change denied. ticketId={}, actorId={}, role={}, from={}, to={}",
-                    ticket.getId(), actor.getId(), actor.getRole(), ticket.getStatus(), target);
-            throw new TicketOperationForbiddenException(ticket.getId());
-        }
-    }
 }

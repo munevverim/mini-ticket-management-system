@@ -32,11 +32,13 @@ public class TicketSla {
     private long responseTargetSeconds;
     @Column(name = "resolution_target_seconds", nullable = false, updatable = false)
     private long resolutionTargetSeconds;
-    @Column(name = "started_at", nullable = false, updatable = false)
+    @Column(name = "current_cycle", nullable = false)
+    private int currentCycle;
+    @Column(name = "started_at", nullable = false)
     private Instant startedAt;
-    @Column(name = "response_due_at", nullable = false, updatable = false)
+    @Column(name = "response_due_at", nullable = false)
     private Instant responseDueAt;
-    @Column(name = "resolution_due_at", nullable = false, updatable = false)
+    @Column(name = "resolution_due_at", nullable = false)
     private Instant resolutionDueAt;
 
     @Column(name = "first_response_at")
@@ -63,6 +65,8 @@ public class TicketSla {
     private Instant responseBreachNotifiedAt;
     @Column(name = "resolution_warning_sent_at")
     private Instant resolutionWarningSentAt;
+    @Column(name = "resolution_critical_sent_at")
+    private Instant resolutionCriticalSentAt;
     @Column(name = "resolution_breach_notified_at")
     private Instant resolutionBreachNotifiedAt;
 
@@ -79,6 +83,7 @@ public class TicketSla {
         this.responseTargetSeconds = policy.getResponseTargetSeconds();
         this.resolutionTargetSeconds = policy.getResolutionTargetSeconds();
         this.startedAt = startedAt;
+        this.currentCycle = 1;
         this.responseDueAt = startedAt.plusSeconds(responseTargetSeconds);
         this.resolutionDueAt = startedAt.plusSeconds(resolutionTargetSeconds);
         this.responseState = SlaState.PENDING;
@@ -105,6 +110,26 @@ public class TicketSla {
         closedBy = actor;
     }
 
+    public void startNewCycle(Instant occurredAt) {
+        currentCycle++;
+        startedAt = occurredAt;
+        responseDueAt = occurredAt.plusSeconds(responseTargetSeconds);
+        resolutionDueAt = occurredAt.plusSeconds(resolutionTargetSeconds);
+        firstResponseAt = null;
+        firstRespondedBy = null;
+        responseState = SlaState.PENDING;
+        resolvedAt = null;
+        resolvedBy = null;
+        resolutionState = SlaState.PENDING;
+        responseWarningSentAt = null;
+        responseBreachNotifiedAt = null;
+        resolutionWarningSentAt = null;
+        resolutionCriticalSentAt = null;
+        resolutionBreachNotifiedAt = null;
+        closedAt = null;
+        closedBy = null;
+    }
+
     public boolean responseWarningDue(Instant now, double warningRatio) {
         return firstResponseAt == null && responseWarningSentAt == null
                 && !now.isBefore(startedAt.plusSeconds((long) (responseTargetSeconds * warningRatio)));
@@ -113,6 +138,12 @@ public class TicketSla {
     public boolean resolutionWarningDue(Instant now, double warningRatio) {
         return resolvedAt == null && resolutionWarningSentAt == null
                 && !now.isBefore(startedAt.plusSeconds((long) (resolutionTargetSeconds * warningRatio)));
+    }
+
+    public boolean resolutionCriticalDue(Instant now, double criticalRatio) {
+        return resolvedAt == null && resolutionCriticalSentAt == null
+                && !now.isBefore(startedAt.plusSeconds((long) (resolutionTargetSeconds * criticalRatio)))
+                && now.isBefore(resolutionDueAt);
     }
 
     public boolean markResponseBreached(Instant now) {
@@ -128,6 +159,7 @@ public class TicketSla {
         if (resolvedAt != null || now.isBefore(resolutionDueAt)) return false;
         resolutionState = SlaState.BREACHED;
         if (resolutionWarningSentAt == null) resolutionWarningSentAt = now;
+        if (resolutionCriticalSentAt == null) resolutionCriticalSentAt = now;
         if (resolutionBreachNotifiedAt != null) return false;
         resolutionBreachNotifiedAt = now;
         return true;
@@ -135,4 +167,8 @@ public class TicketSla {
 
     public void markResponseWarningSent(Instant now) { responseWarningSentAt = now; }
     public void markResolutionWarningSent(Instant now) { resolutionWarningSentAt = now; }
+    public void markResolutionCriticalSent(Instant now) {
+        if (resolutionWarningSentAt == null) resolutionWarningSentAt = now;
+        resolutionCriticalSentAt = now;
+    }
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Clock3, Send, Timer, UserRound } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, CheckCircle2, Clock3, RotateCcw, Send, Timer, UserRound } from "lucide-react";
+import { useRef, useState } from "react";
 import { useCurrentUser } from "@/features/users/current-user";
 import {
   assignTicket,
@@ -12,6 +12,8 @@ import {
   getTicketSla,
   getTicketHistory,
   getUsers,
+  reopenTicket,
+  newIdempotencyKey,
 } from "../ticket-api";
 import {
   EmptyState,
@@ -19,10 +21,13 @@ import {
   PriorityBadge,
   StatusBadge,
 } from "./ticket-ui";
+import { SubtaskSection } from "./subtask-section";
 
 export function TicketDetail({ id }: { id: string }) {
   const queryClient = useQueryClient();
   const [message, setMessage] = useState("");
+  const commentIdempotencyKey = useRef(newIdempotencyKey());
+  const [reopenReason, setReopenReason] = useState("");
   const [tab, setTab] = useState<"detail" | "comments" | "history">("detail");
   const { data: currentUser } = useCurrentUser();
   const canAssign =
@@ -60,8 +65,9 @@ export function TicketDetail({ id }: { id: string }) {
   });
 
   const addComment = useMutation({
-    mutationFn: () => createComment(id, message),
+    mutationFn: () => createComment(id, message, commentIdempotencyKey.current),
     onSuccess: () => {
+      commentIdempotencyKey.current = newIdempotencyKey();
       setMessage("");
       queryClient.invalidateQueries({ queryKey: ["comments", id] });
       queryClient.invalidateQueries({ queryKey: ["ticket-history", id] });
@@ -74,10 +80,22 @@ export function TicketDetail({ id }: { id: string }) {
       queryClient.invalidateQueries({ queryKey: ["ticket-history", id] });
     },
   });
+  const reopen = useMutation({
+    mutationFn: () => reopenTicket(id, reopenReason.trim()),
+    onSuccess: () => {
+      setReopenReason("");
+      queryClient.invalidateQueries({ queryKey: ["ticket", id] });
+      queryClient.invalidateQueries({ queryKey: ["ticket-history", id] });
+      queryClient.invalidateQueries({ queryKey: ["ticket-sla", id] });
+      queryClient.invalidateQueries({ queryKey: ["tickets"] });
+    },
+  });
 
   if (ticket.isLoading) return <EmptyState>Talep yükleniyor...</EmptyState>;
   if (!ticket.data) return <EmptyState>Talep bulunamadı.</EmptyState>;
   const currentTicket = ticket.data;
+  const canReopen = currentTicket.status === "CLOSED" && !!currentUser &&
+    (canAssign || currentUser.id === currentTicket.createdBy.id);
 
   return (
     <>
@@ -104,6 +122,33 @@ export function TicketDetail({ id }: { id: string }) {
         </div>
       </div>
 
+      {canReopen && (
+        <section className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-5">
+          <div className="flex items-center gap-2 text-blue-800"><RotateCcw size={19} /><h3 className="font-bold">Ticket&apos;ı yeniden aç</h3></div>
+          <p className="mt-1 text-sm text-blue-700">Sorun devam ediyorsa nedenini belirterek ticket&apos;ı tekrar OPEN durumuna getirebilirsiniz.</p>
+          <textarea
+            value={reopenReason}
+            onChange={(event) => setReopenReason(event.target.value)}
+            maxLength={1000}
+            placeholder="Yeniden açma nedenini yazın..."
+            className={`${inputClass} mt-4 min-h-24 bg-white py-3`}
+          />
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="text-xs text-blue-600">{reopenReason.length}/1000</span>
+            <button
+              type="button"
+              onClick={() => reopen.mutate()}
+              disabled={!reopenReason.trim() || reopen.isPending}
+              className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              <RotateCcw size={16} />
+              {reopen.isPending ? "Yeniden açılıyor..." : "Yeniden aç"}
+            </button>
+          </div>
+          {reopen.isError && <p className="mt-3 text-sm text-red-600">Ticket yeniden açılamadı. Yetkinizi ve ticket durumunu kontrol edin.</p>}
+        </section>
+      )}
+
       {sla.data && (
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <SlaCard
@@ -122,6 +167,8 @@ export function TicketDetail({ id }: { id: string }) {
           />
         </div>
       )}
+
+      {canViewActivity && <SubtaskSection ticket={currentTicket} currentUser={currentUser} users={users.data?.content ?? []} />}
 
       <div className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex border-b border-slate-200 px-5">
@@ -207,7 +254,7 @@ export function TicketDetail({ id }: { id: string }) {
                 <textarea
                   required
                   value={message}
-                  onChange={(event) => setMessage(event.target.value)}
+                  onChange={(event) => { commentIdempotencyKey.current = newIdempotencyKey(); setMessage(event.target.value); }}
                   maxLength={2000}
                   placeholder="Yorumunuzu yazın..."
                   className={`${inputClass} min-h-28 py-3`}
@@ -253,6 +300,7 @@ export function TicketDetail({ id }: { id: string }) {
                           {event.newValue && <p>Sonra: {event.newValue}</p>}
                         </div>
                       )}
+                      {event.details && <p className="mt-2 text-xs text-slate-600">Neden: {event.details}</p>}
                     </div>
                   </div>
                 ))}
@@ -337,6 +385,7 @@ function historyLabel(eventType: string) {
     ASSIGNED: "Talep atandı",
     STATUS_CHANGED: "Talep durumu değiştirildi",
     COMMENT_ADDED: "Yorum eklendi",
+    REOPENED: "Talep yeniden açıldı",
     DELETED: "Talep silindi",
   };
   return labels[eventType] ?? eventType;

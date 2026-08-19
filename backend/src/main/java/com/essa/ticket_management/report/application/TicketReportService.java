@@ -2,12 +2,10 @@ package com.essa.ticket_management.report.application;
 
 import com.essa.ticket_management.report.api.dto.TicketReportResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Timestamp;
 import java.time.*;
@@ -26,7 +24,7 @@ public class TicketReportService {
         LocalDate to = requestedTo == null ? LocalDate.now(REPORT_ZONE) : requestedTo;
         LocalDate from = requestedFrom == null ? to.minusDays(29) : requestedFrom;
         if (from.isAfter(to) || from.plusYears(1).isBefore(to)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rapor tarih aralığı en fazla bir yıl olabilir.");
+            throw new InvalidReportDateRangeException();
         }
 
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -92,6 +90,11 @@ public class TicketReportService {
                     SELECT (s.closed_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 0, 1
                     FROM tickets t JOIN ticket_slas s ON s.ticket_id=t.id
                     WHERE s.closed_at IS NOT NULL AND s.closed_at>=:from AND s.closed_at<:to
+                      AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
+                    UNION ALL
+                    SELECT (c.closed_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 0, 1
+                    FROM tickets t JOIN ticket_sla_cycles c ON c.ticket_id=t.id
+                    WHERE c.closed_at IS NOT NULL AND c.closed_at>=:from AND c.closed_at<:to
                       AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
                 )
                 SELECT report_date, SUM(created_count) created_count, SUM(closed_count) closed_count

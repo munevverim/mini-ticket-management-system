@@ -41,6 +41,14 @@ public class SlaTrackingService {
         }
     }
 
+    public void recordReopen(Ticket ticket, User actor) {
+        TicketSla sla = ticketSlas.findByTicketIdForUpdate(ticket.getId())
+                .orElseThrow(() -> new TicketSlaNotFoundException(ticket.getId()));
+        Instant occurredAt = clock.instant();
+        ticketSlas.archiveCurrentCycle(ticket.getId(), occurredAt, actor.getId());
+        sla.startNewCycle(occurredAt);
+    }
+
     @Transactional(readOnly = true)
     public TicketSlaResponse get(Long ticketId) {
         TicketSla sla = ticketSlas.findByTicketId(ticketId)

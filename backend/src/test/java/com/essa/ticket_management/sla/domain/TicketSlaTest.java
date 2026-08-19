@@ -67,6 +67,59 @@ class TicketSlaTest {
         assertEquals(SlaState.BREACHED, sla.getResponseState());
     }
 
+    @Test
+    void resolutionAlertsProgressFromApproachingToCriticalAndBreachOnlyOnce() {
+        TicketSla sla = new TicketSla(ticket, policy, startedAt);
+        Instant approachingAt = startedAt.plusSeconds(21600);
+        Instant criticalAt = startedAt.plusSeconds(25920);
+        Instant breachedAt = startedAt.plusSeconds(28801);
+
+        assertTrue(sla.resolutionWarningDue(approachingAt, 0.75));
+        sla.markResolutionWarningSent(approachingAt);
+        assertFalse(sla.resolutionWarningDue(approachingAt.plusSeconds(1), 0.75));
+
+        assertTrue(sla.resolutionCriticalDue(criticalAt, 0.90));
+        sla.markResolutionCriticalSent(criticalAt);
+        assertFalse(sla.resolutionCriticalDue(criticalAt.plusSeconds(1), 0.90));
+
+        assertTrue(sla.markResolutionBreached(breachedAt));
+        assertFalse(sla.markResolutionBreached(breachedAt.plusSeconds(1)));
+        assertEquals(SlaState.BREACHED, sla.getResolutionState());
+    }
+
+    @Test
+    void jumpingDirectlyToCriticalSuppressesLateApproachingAlert() {
+        TicketSla sla = new TicketSla(ticket, policy, startedAt);
+        Instant criticalAt = startedAt.plusSeconds(25920);
+
+        sla.markResolutionCriticalSent(criticalAt);
+
+        assertFalse(sla.resolutionWarningDue(criticalAt, 0.75));
+    }
+
+    @Test
+    void startsFreshTrackingCycleWithoutChangingPolicySnapshot() {
+        TicketSla sla = new TicketSla(ticket, policy, startedAt);
+        User actor = mock(User.class);
+        sla.recordFirstResponse(startedAt.plusSeconds(60), actor);
+        sla.recordResolution(startedAt.plusSeconds(120), actor);
+        sla.recordClosure(startedAt.plusSeconds(180), actor);
+        Instant reopenedAt = startedAt.plusSeconds(300);
+
+        sla.startNewCycle(reopenedAt);
+
+        assertEquals(2, sla.getCurrentCycle());
+        assertEquals(reopenedAt, sla.getStartedAt());
+        assertEquals(reopenedAt.plusSeconds(3600), sla.getResponseDueAt());
+        assertEquals(reopenedAt.plusSeconds(28800), sla.getResolutionDueAt());
+        assertEquals(SlaState.PENDING, sla.getResponseState());
+        assertEquals(SlaState.PENDING, sla.getResolutionState());
+        assertNull(sla.getFirstResponseAt());
+        assertNull(sla.getResolvedAt());
+        assertNull(sla.getClosedAt());
+        assertEquals(2, sla.getPolicyVersion());
+    }
+
     private SlaPolicy policy(int version, long responseSeconds, long resolutionSeconds) {
         SlaPolicy policy = mock(SlaPolicy.class);
         when(policy.getVersion()).thenReturn(version);

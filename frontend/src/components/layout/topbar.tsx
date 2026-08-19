@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import type { User } from "@/features/tickets/types";
-import type { Notification } from "@/features/notifications/notification-api";
+import { notificationAppearance, type Notification } from "@/features/notifications/notification-api";
 import { initials, roleLabels } from "@/features/users/current-user";
 import { clearStoredAuthTokens, logout as logoutFromServer } from "@/features/auth/auth-api";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -15,11 +15,12 @@ type Props = {
   onMenu: () => void;
   user?: User;
   notifications: Notification[];
+  total: number;
   unread: number;
   onRead: (id: number) => void;
 };
 
-export function Topbar({ onMenu, user, notifications, unread, onRead }: Props) {
+export function Topbar({ onMenu, user, notifications, total, unread, onRead }: Props) {
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -114,7 +115,7 @@ export function Topbar({ onMenu, user, notifications, unread, onRead }: Props) {
                 <div>
                   <p className="font-semibold">Bildirimler</p>
                   <p className="text-xs text-slate-500">
-                    {unread} okunmamış bildirim
+                    {total} bildirim · {unread} okunmamış
                   </p>
                 </div>
                 <button
@@ -132,7 +133,9 @@ export function Topbar({ onMenu, user, notifications, unread, onRead }: Props) {
                     Henüz bildiriminiz yok.
                   </p>
                 ) : (
-                  notifications.map((item) => (
+                  notifications.map((item) => {
+                    const appearance = notificationAppearance(item.type, item.read);
+                    return (
                     <Link
                       href={
                         item.ticketId ? `/tickets/${item.ticketId}` : "/tickets"
@@ -142,11 +145,11 @@ export function Topbar({ onMenu, user, notifications, unread, onRead }: Props) {
                         onRead(item.id);
                         setNotificationOpen(false);
                       }}
-                      className={`block border-b border-slate-100 p-4 hover:bg-slate-50 ${item.read ? "" : "bg-blue-50/60"}`}
+                      className={`block border-b border-slate-100 p-4 ${appearance.item}`}
                     >
                       <div className="flex gap-3">
                         <span
-                          className={`mt-1 size-2 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-blue-600"}`}
+                          className={`mt-1 size-2 shrink-0 rounded-full ${appearance.dot}`}
                         />
                         <div>
                           <p className="text-sm font-semibold text-slate-900">
@@ -164,9 +167,15 @@ export function Topbar({ onMenu, user, notifications, unread, onRead }: Props) {
                         </div>
                       </div>
                     </Link>
-                  ))
+                    );
+                  })
                 )}
               </div>
+              {total > 5 && (
+                <Link href="/notifications" onClick={() => setNotificationOpen(false)} className="block border-t border-slate-100 px-4 py-3 text-center text-sm font-semibold text-blue-600 hover:bg-blue-50">
+                  Tümünü gör ({total})
+                </Link>
+              )}
             </div>
           )}
         </div>

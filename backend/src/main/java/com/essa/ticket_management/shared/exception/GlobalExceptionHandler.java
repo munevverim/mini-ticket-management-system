@@ -10,13 +10,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.essa.ticket_management.auth.application.exception.LoginRateLimitExceededException;
 
 @RestControllerAdvice
 @RequiredArgsConstructor
@@ -25,6 +29,18 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private final MessageSource messageSource;
+
+    @ExceptionHandler(LoginRateLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleLoginRateLimit(
+            LoginRateLimitExceededException exception, HttpServletRequest request) {
+        String message = messageSource.getMessage(exception.getMessageKey(), exception.getMessageArgs(),
+                LocaleContextHolder.getLocale());
+        ErrorResponse response = new ErrorResponse(Instant.now(), HttpStatus.TOO_MANY_REQUESTS.value(),
+                exception.getErrorCode().getCode(), message, request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(exception.getRetryAfterSeconds()))
+                .body(response);
+    }
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApiException(
@@ -116,6 +132,25 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(new ValidationErrorResponse(
                 Instant.now(), HttpStatus.BAD_REQUEST.value(), ErrorCode.VALIDATION_ERROR.getCode(),
                 message, request.getRequestURI(), errors));
+    }
+
+    @ExceptionHandler({
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
+            HttpMessageNotReadableException.class
+    })
+    public ResponseEntity<ErrorResponse> handleMalformedRequest(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+        log.debug("Malformed request. path={}, exception={}",
+                request.getRequestURI(), exception.getClass().getSimpleName());
+
+        String message = messageSource.getMessage(
+                "error.validation", null, LocaleContextHolder.getLocale());
+        return ResponseEntity.badRequest().body(new ErrorResponse(
+                Instant.now(), HttpStatus.BAD_REQUEST.value(),
+                ErrorCode.VALIDATION_ERROR.getCode(), message, request.getRequestURI()));
     }
 
     @ExceptionHandler(Exception.class)

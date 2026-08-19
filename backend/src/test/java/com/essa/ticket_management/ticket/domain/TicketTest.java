@@ -46,4 +46,23 @@ class TicketTest {
         assertTrue(TicketPriority.HIGH.requiresAttentionLog()); assertTrue(TicketPriority.CRITICAL.requiresAttentionLog());
         assertFalse(TicketPriority.MEDIUM.requiresAttentionLog());
     }
+
+    @Test void closedTicketCanBeReopenedAndKeepsItsAssignee(){
+        Ticket ticket=ticket();
+        User assignee=mock(User.class);
+        ticket.assignTo(assignee); ticket.changeStatus(TicketStatus.IN_PROGRESS);
+        ticket.changeStatus(TicketStatus.RESOLVED); ticket.changeStatus(TicketStatus.CLOSED);
+
+        ticket.reopen();
+
+        assertEquals(TicketStatus.OPEN,ticket.getStatus());
+        assertSame(assignee,ticket.getAssignedTo());
+    }
+
+    @Test void nonClosedTicketCannotBeReopened(){
+        Ticket ticket=ticket();
+
+        assertThrows(TicketReopenNotAllowedException.class,ticket::reopen);
+        assertEquals(TicketStatus.OPEN,ticket.getStatus());
+    }
 }

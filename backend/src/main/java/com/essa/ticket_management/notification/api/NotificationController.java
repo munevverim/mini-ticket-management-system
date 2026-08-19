@@ -3,6 +3,7 @@ package com.essa.ticket_management.notification.api;
 import java.util.UUID;
 
 import com.essa.ticket_management.notification.api.dto.NotificationResponse;
+import com.essa.ticket_management.notification.api.dto.MarkAllNotificationsReadResponse;
 import com.essa.ticket_management.notification.application.NotificationService;
 import com.essa.ticket_management.shared.api.PageResponse;
 import com.essa.ticket_management.ticket.application.CurrentUserProvider;
@@ -31,5 +32,10 @@ public class NotificationController {
     @PatchMapping("/{id}/read")
     public NotificationResponse read(@PathVariable Long id) {
         return service.markRead(id, currentUser.get());
+    }
+
+    @PatchMapping("/read-all")
+    public MarkAllNotificationsReadResponse readAll() {
+        return new MarkAllNotificationsReadResponse(service.markAllRead(currentUser.get()));
     }
 }

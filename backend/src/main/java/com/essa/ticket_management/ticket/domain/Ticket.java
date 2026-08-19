@@ -68,6 +68,13 @@ public class Ticket extends BaseEntity {
         status = target;
     }
 
+    public void reopen() {
+        if (status != TicketStatus.CLOSED) {
+            throw new TicketReopenNotAllowedException(getId(), status);
+        }
+        status = TicketStatus.OPEN;
+    }
+
     public void ensureEditable() {
         if (status == TicketStatus.CLOSED) throw new TicketClosedException(getId());
     }

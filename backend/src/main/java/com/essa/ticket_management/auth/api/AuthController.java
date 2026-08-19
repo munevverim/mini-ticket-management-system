@@ -2,6 +2,8 @@ package com.essa.ticket_management.auth.api;
 
 import com.essa.ticket_management.auth.api.dto.*;
 import com.essa.ticket_management.auth.application.AuthenticationService;
+import com.essa.ticket_management.auth.infrastructure.security.ClientIpResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
@@ -14,6 +16,7 @@ import com.essa.ticket_management.auth.application.exception.AccessTokenInvalidE
 public class AuthController {
     private final AuthenticationService authenticationService;
     private final com.essa.ticket_management.auth.application.PasswordResetService passwordResetService;
+    private final ClientIpResolver clientIpResolver;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -21,8 +24,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authenticationService.login(request);
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        return authenticationService.login(request, clientIpResolver.resolve(httpRequest));
     }
 
     @PostMapping("/refresh")

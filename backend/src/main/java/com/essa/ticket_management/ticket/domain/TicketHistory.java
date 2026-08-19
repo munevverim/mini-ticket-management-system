@@ -32,10 +32,13 @@ public class TicketHistory {
     private String oldValue;
     @Column(name = "new_value", length = 1000)
     private String newValue;
+    @Column(length = 1000)
+    private String details;
     @Column(name = "occurred_at", nullable = false)
     private Instant occurredAt;
 
-    public TicketHistory(Ticket ticket, User actor, TicketHistoryEventType eventType, String oldValue, String newValue, Instant occurredAt) {
+    public TicketHistory(Ticket ticket, User actor, TicketHistoryEventType eventType, String oldValue,
+                         String newValue, String details, Instant occurredAt) {
         this.ticket = ticket;
         this.ticketReference = ticket.getId();
         this.ticketTitle = ticket.getTitle();
@@ -43,6 +46,7 @@ public class TicketHistory {
         this.eventType = eventType;
         this.oldValue = oldValue;
         this.newValue = newValue;
+        this.details = details;
         this.occurredAt = occurredAt;
     }
 }

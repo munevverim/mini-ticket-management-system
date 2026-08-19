@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.*;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
@@ -59,6 +60,20 @@ class SlaTrackingServiceTest {
         service().recordStatusTransition(ticket, TicketStatus.RESOLVED, actor);
 
         verify(sla).recordResolution(now, actor);
+    }
+
+    @Test
+    void archivesPreviousCycleAndStartsNewCycleWhenTicketReopens() {
+        TicketSla sla = mock(TicketSla.class);
+        UUID actorId = UUID.randomUUID();
+        when(ticket.getId()).thenReturn(1L);
+        when(actor.getId()).thenReturn(actorId);
+        when(ticketSlas.findByTicketIdForUpdate(1L)).thenReturn(Optional.of(sla));
+
+        service().recordReopen(ticket, actor);
+
+        verify(ticketSlas).archiveCurrentCycle(1L, now, actorId);
+        verify(sla).startNewCycle(now);
     }
 
     private SlaTrackingService service() {

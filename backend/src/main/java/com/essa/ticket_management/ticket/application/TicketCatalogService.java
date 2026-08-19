@@ -1,13 +1,12 @@
 package com.essa.ticket_management.ticket.application;
 
 import com.essa.ticket_management.ticket.api.dto.*;
+import com.essa.ticket_management.ticket.application.exception.*;
 import com.essa.ticket_management.ticket.domain.*;
 import com.essa.ticket_management.ticket.infrastructure.persistence.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Locale;
@@ -35,7 +34,7 @@ public class TicketCatalogService {
         String code = normalizeCode(request.code());
         String name = normalizeName(request.name());
         if (categories.existsByCodeIgnoreCase(code) || categories.existsByNameIgnoreCase(name)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Kategori kodu veya adı zaten kullanılıyor");
+            throw new TicketCategoryConflictException();
         }
         TicketCategory category = categories.save(new TicketCategory(code, name, request.sortOrder()));
         return new TicketCategoryResponse(category.getId(), category.getCode(), category.getName(), List.of());
@@ -45,12 +44,12 @@ public class TicketCatalogService {
     public TicketSubcategoryResponse createSubcategory(Long categoryId, CreateTicketSubcategoryRequest request) {
         TicketCategory category = categories.findById(categoryId)
                 .filter(TicketCategory::isActive)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aktif kategori bulunamadı"));
+                .orElseThrow(() -> new TicketCategoryNotFoundException(categoryId));
         String code = normalizeCode(request.code());
         String name = normalizeName(request.name());
         if (subcategories.existsByCategoryIdAndCodeIgnoreCase(categoryId, code)
                 || subcategories.existsByCategoryIdAndNameIgnoreCase(categoryId, name)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Alt kategori kodu veya adı bu kategoride zaten kullanılıyor");
+            throw new TicketSubcategoryConflictException(categoryId);
         }
         TicketSubcategory item = subcategories.save(new TicketSubcategory(category, code, name, request.sortOrder()));
         return new TicketSubcategoryResponse(item.getId(), item.getCode(), item.getName());
@@ -60,12 +59,12 @@ public class TicketCatalogService {
     public Selection requireActiveSelection(Long categoryId, Long subcategoryId) {
         TicketCategory category = categories.findById(categoryId)
                 .filter(TicketCategory::isActive)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz veya pasif kategori"));
+                .orElseThrow(() -> new InvalidTicketCategoryException(categoryId));
         TicketSubcategory subcategory = subcategories.findById(subcategoryId)
                 .filter(TicketSubcategory::isActive)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz veya pasif alt kategori"));
+                .orElseThrow(() -> new InvalidTicketSubcategoryException(subcategoryId));
         if (!subcategory.getCategory().getId().equals(category.getId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Alt kategori seçilen kategoriye ait değil");
+            throw new TicketSubcategoryCategoryMismatchException(categoryId, subcategoryId);
         }
         return new Selection(category, subcategory);
     }

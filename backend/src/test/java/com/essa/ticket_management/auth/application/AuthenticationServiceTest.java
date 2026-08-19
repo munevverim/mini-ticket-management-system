@@ -27,6 +27,7 @@ class AuthenticationServiceTest {
     @Mock RefreshTokenService refreshTokens;
     @Mock TokenRevocationService tokenRevocations;
     @Mock LogoutTransactionService logoutTransactionService;
+    @Mock LoginProtectionService loginProtection;
     @InjectMocks AuthenticationService service;
 
     @Test
@@ -48,7 +49,8 @@ class AuthenticationServiceTest {
     void loginDoesNotRevealWhetherEmailOrPasswordWasWrong() {
         when(users.findByEmailIgnoreCase("missing@example.com")).thenReturn(Optional.empty());
         assertThrows(InvalidCredentialsException.class,
-                () -> service.login(new LoginRequest("missing@example.com", "password123")));
+                () -> service.login(new LoginRequest("missing@example.com", "password123"), "127.0.0.1"));
+        verify(loginProtection).recordFailure("missing@example.com", "127.0.0.1");
     }
 
     @Test
@@ -59,11 +61,12 @@ class AuthenticationServiceTest {
         when(refreshTokens.issue(user)).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh"));
         when(tokenService.issueAccessToken(user)).thenReturn(new TokenService.AccessToken("access", 900));
 
-        AuthResponse response = service.login(new LoginRequest(user.getEmail(), "password123"));
+        AuthResponse response = service.login(new LoginRequest(user.getEmail(), "password123"), "127.0.0.1");
 
         assertEquals("access", response.accessToken());
         assertEquals("refresh", response.refreshToken());
         assertEquals(900, response.expiresIn());
+        verify(loginProtection).recordSuccess(user.getEmail());
     }
 
     @Test
