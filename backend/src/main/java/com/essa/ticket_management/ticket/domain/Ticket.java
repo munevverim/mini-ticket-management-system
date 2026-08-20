@@ -6,6 +6,9 @@ import com.essa.ticket_management.user.domain.User;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 @Entity
 @Table(name = "tickets")
 @Getter
@@ -34,9 +37,11 @@ public class Ticket extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "assigned_to")
-    private User assignedTo;
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "ticket_assignees",
+            joinColumns = @JoinColumn(name = "ticket_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id"))
+    private Set<User> assignees = new LinkedHashSet<>();
 
     public Ticket(String title, String description, TicketPriority priority, TicketCategory category,
                   TicketSubcategory subcategory, User createdBy) {
@@ -59,12 +64,25 @@ public class Ticket extends BaseEntity {
         this.subcategory = subcategory;
     }
 
-    public void assignTo(User user) { ensureEditable(); this.assignedTo = user; }
+    public void assign(User user) { ensureEditable(); assignees.add(user); }
+
+    public void unassign(User user) { ensureEditable(); assignees.remove(user); }
+
+    public void reassign(Set<User> newAssignees) {
+        ensureEditable();
+        assignees.clear();
+        assignees.addAll(newAssignees);
+    }
+
+    public boolean isAssignedTo(User user) {
+        if (user == null || user.getId() == null) return false;
+        return assignees.stream().anyMatch(assignee -> user.getId().equals(assignee.getId()));
+    }
 
     public void changeStatus(TicketStatus target) {
         ensureEditable();
         if (!status.canTransitionTo(target)) throw new InvalidTicketStatusTransitionException(status, target);
-        if (assignedTo == null) throw new TicketAssignmentRequiredException(getId());
+        if (assignees.isEmpty()) throw new TicketAssignmentRequiredException(getId());
         status = target;
     }
 

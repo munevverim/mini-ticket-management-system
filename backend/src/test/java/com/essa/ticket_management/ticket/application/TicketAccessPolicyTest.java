@@ -17,7 +17,7 @@ import java.util.UUID;
 
 class TicketAccessPolicyTest {
     private final TicketAccessPolicy policy=new TicketAccessPolicy();
-    @Test void creatorAndAssigneeCanView(){Ticket ticket=mock(Ticket.class);User creator=user(id(1),Role.USER),assignee=user(id(2),Role.USER);when(ticket.getCreatedBy()).thenReturn(creator);when(ticket.getAssignedTo()).thenReturn(assignee);assertTrue(policy.canView(ticket,creator));assertTrue(policy.canView(ticket,assignee));}
+    @Test void creatorAndAssigneeCanView(){Ticket ticket=mock(Ticket.class);User creator=user(id(1),Role.USER),assignee=user(id(2),Role.USER);when(ticket.getCreatedBy()).thenReturn(creator);when(ticket.isAssignedTo(assignee)).thenReturn(true);assertTrue(policy.canView(ticket,creator));assertTrue(policy.canView(ticket,assignee));}
     @Test void managerCanViewUnrelatedTicket(){Ticket ticket=mock(Ticket.class);assertTrue(policy.canView(ticket,user(id(3),Role.MANAGER)));}
     @Test void unrelatedUserIsRejected(){Ticket ticket=mock(Ticket.class);User creator=user(id(1),Role.USER);User unrelated=user(id(2),Role.USER);when(ticket.getId()).thenReturn(9L);when(ticket.getCreatedBy()).thenReturn(creator);assertThrows(TicketAccessForbiddenException.class,()->policy.requireView(ticket,unrelated));}
     @Test void closedTicketCannotReceiveComment(){Ticket ticket=mock(Ticket.class);User creator=user(id(1),Role.USER);when(ticket.getCreatedBy()).thenReturn(creator);doThrow(new TicketClosedException(5L)).when(ticket).ensureEditable();assertThrows(TicketClosedException.class,()->policy.requireComment(ticket,creator));}
@@ -34,12 +34,12 @@ class TicketAccessPolicyTest {
     }
     @Test void assigneeCanTakeOpenTicketIntoProgress(){
         Ticket ticket=mock(Ticket.class); User creator=user(id(1),Role.USER),assignee=user(id(2),Role.USER);
-        when(ticket.getCreatedBy()).thenReturn(creator); when(ticket.getAssignedTo()).thenReturn(assignee); when(ticket.getStatus()).thenReturn(TicketStatus.OPEN);
+        when(ticket.getCreatedBy()).thenReturn(creator); when(ticket.isAssignedTo(assignee)).thenReturn(true); when(ticket.getStatus()).thenReturn(TicketStatus.OPEN);
         assertDoesNotThrow(()->policy.requireStatusChange(ticket,assignee,TicketStatus.IN_PROGRESS));
     }
     @Test void creatorAndManagementCanReopenButAssigneeCannot(){
         Ticket ticket=mock(Ticket.class); User creator=user(id(1),Role.USER),assignee=user(id(2),Role.USER);
-        when(ticket.getCreatedBy()).thenReturn(creator); when(ticket.getAssignedTo()).thenReturn(assignee); when(ticket.getId()).thenReturn(9L);
+        when(ticket.getCreatedBy()).thenReturn(creator); when(ticket.getId()).thenReturn(9L);
         assertDoesNotThrow(()->policy.requireReopen(ticket,creator));
         assertDoesNotThrow(()->policy.requireReopen(ticket,user(id(3),Role.MANAGER)));
         assertThrows(TicketReopenForbiddenException.class,()->policy.requireReopen(ticket,assignee));

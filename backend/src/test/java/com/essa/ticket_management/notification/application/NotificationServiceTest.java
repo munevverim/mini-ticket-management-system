@@ -12,7 +12,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.MessageSource;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
@@ -27,8 +26,9 @@ class NotificationServiceTest {
     @Mock OutboxEventRepository outbox;
     @Mock ObjectMapper objectMapper;
     @Mock UserRepository users;
-    @Mock MessageSource messageSource;
     @Mock NotificationPreferenceService preferenceService;
+    @Mock NotificationTemplateRegistry templates;
+    @Mock NotificationTemplate template;
     @InjectMocks NotificationService service;
 
     @Test
@@ -55,10 +55,10 @@ class NotificationServiceTest {
         User actor = mock(User.class);
         User recipient = mock(User.class);
         when(preferenceService.isEnabled(recipient, NotificationType.TICKET_ASSIGNED)).thenReturn(false);
-        when(messageSource.getMessage(anyString(), any(), any())).thenReturn("message");
 
         service.ticketAssigned(ticket, actor, recipient);
 
         verifyNoInteractions(notifications, outbox);
+        verifyNoInteractions(templates, template);
     }
 }

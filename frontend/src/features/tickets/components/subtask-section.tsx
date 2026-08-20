@@ -26,7 +26,7 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
   const [editDescription, setEditDescription] = useState("");
   const [showAllHistory, setShowAllHistory] = useState(false);
   const management = currentUser?.role === "MANAGER" || currentUser?.role === "ADMIN";
-  const canCreate = ticket.status !== "CLOSED" && !!currentUser && (management || currentUser.id === ticket.assignedTo?.id);
+  const canCreate = ticket.status !== "CLOSED" && !!currentUser && (management || ticket.assignees.some(a => a.id === currentUser.id));
   const queryKey = ["subtasks", String(ticket.id)];
   const subtasks = useQuery({ queryKey, queryFn: () => getSubtasks(ticket.id) });
   const history = useQuery({ queryKey: ["subtask-history", historyId], queryFn: () => getSubtaskHistory(historyId!), enabled: historyId !== null });

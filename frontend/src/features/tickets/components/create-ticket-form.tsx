@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { useCurrentUser } from "@/features/users/current-user";
 import { createTicket, getTicketCategories, getUsers, newIdempotencyKey } from "../ticket-api";
 import type { TicketPriority } from "../types";
-import { Field, inputClass } from "./ticket-ui";
+import { Field, inputClass, UserMultiSelect } from "./ticket-ui";
 
 export function CreateTicketForm() {
   const router = useRouter();
@@ -14,7 +14,7 @@ export function CreateTicketForm() {
   const canAssign = currentUser?.role === "MANAGER" || currentUser?.role === "ADMIN";
   const users = useQuery({ queryKey: ["users"], queryFn: getUsers, enabled: canAssign });
   const categories = useQuery({ queryKey: ["ticket-categories"], queryFn: getTicketCategories });
-  const [form, setForm] = useState({ categoryId: "", subcategoryId: "", title: "", description: "", priority: "MEDIUM" as TicketPriority, assigneeId: "" });
+  const [form, setForm] = useState({ categoryId: "", subcategoryId: "", title: "", description: "", priority: "MEDIUM" as TicketPriority, assigneeIds: [] as string[] });
   const idempotencyKey = useRef(newIdempotencyKey());
   const selectedCategory = categories.data?.find(item => item.id === Number(form.categoryId));
   const mutation = useMutation({
@@ -24,7 +24,7 @@ export function CreateTicketForm() {
       priority: form.priority,
       categoryId: Number(form.categoryId),
       subcategoryId: Number(form.subcategoryId),
-      assigneeId: form.assigneeId || undefined,
+      assigneeIds: form.assigneeIds.length ? form.assigneeIds : undefined,
     }, idempotencyKey.current),
     onSuccess: ticket => router.push(`/tickets/${ticket.id}`),
   });
@@ -47,7 +47,7 @@ export function CreateTicketForm() {
     </div>
     <div className={`mt-5 grid gap-5 ${canAssign ? "md:grid-cols-2" : ""}`}>
       <Field label="Öncelik" required><select value={form.priority} onChange={event => set("priority", event.target.value)} className={inputClass}><option value="LOW">Düşük</option><option value="MEDIUM">Orta</option><option value="HIGH">Yüksek</option><option value="CRITICAL">Kritik</option></select></Field>
-      {canAssign && <Field label="Atanacak Kişi"><select value={form.assigneeId} onChange={event => set("assigneeId", event.target.value)} disabled={users.isLoading} className={inputClass}><option value="">Atanmadan oluştur</option>{users.data?.content.map(user => <option key={user.id} value={user.id}>{user.name} {user.surname}</option>)}</select><span className="mt-1 block text-xs text-slate-400">İsteğe bağlıdır. Seçilmezse ticket açık ve atanmamış oluşturulur.</span></Field>}
+      {canAssign && <Field label="Atanacak Kişiler"><UserMultiSelect users={users.data?.content ?? []} selected={form.assigneeIds} disabled={users.isLoading} onChange={assigneeIds => { idempotencyKey.current = newIdempotencyKey(); setForm(current => ({ ...current, assigneeIds })); }} /><span className="mt-1 block text-xs text-slate-400">İsteğe bağlıdır. Seçilmezse ticket açık ve atanmamış oluşturulur.</span></Field>}
     </div>
     <div className="mt-5"><Field label="Konu" required><input required maxLength={200} value={form.title} onChange={event => set("title", event.target.value)} placeholder="Talebinizin konusunu yazın" className={inputClass} /></Field></div>
     <div className="mt-5"><Field label="Açıklama" required><textarea required maxLength={10000} value={form.description} onChange={event => set("description", event.target.value)} placeholder="Sorunu ayrıntılı biçimde açıklayın..." className={`${inputClass} min-h-40 resize-y py-3`} /><span className="mt-1 block text-right text-xs text-slate-400">{form.description.length}/10000</span></Field></div>

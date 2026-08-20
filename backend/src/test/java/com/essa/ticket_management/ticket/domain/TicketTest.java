@@ -18,11 +18,11 @@ class TicketTest {
 
     @Test void newTicketStartsOpenAndUnassigned(){
         Ticket ticket=ticket();
-        assertEquals(TicketStatus.OPEN,ticket.getStatus()); assertNull(ticket.getAssignedTo());
+        assertEquals(TicketStatus.OPEN,ticket.getStatus()); assertTrue(ticket.getAssignees().isEmpty());
     }
     @Test void followsRequiredStatusOrder(){
         Ticket ticket=ticket();
-        ticket.assignTo(mock(User.class));
+        ticket.assign(mock(User.class));
         ticket.changeStatus(TicketStatus.IN_PROGRESS); ticket.changeStatus(TicketStatus.RESOLVED);
         assertEquals(TicketStatus.RESOLVED,ticket.getStatus());
     }
@@ -37,10 +37,10 @@ class TicketTest {
     }
     @Test void closedTicketCannotBeUpdatedOrAssigned(){
         Ticket ticket=ticket();
-        ticket.assignTo(mock(User.class)); ticket.changeStatus(TicketStatus.IN_PROGRESS);
+        ticket.assign(mock(User.class)); ticket.changeStatus(TicketStatus.IN_PROGRESS);
         ticket.changeStatus(TicketStatus.RESOLVED); ticket.changeStatus(TicketStatus.CLOSED);
         assertThrows(TicketClosedException.class,()->ticket.update("New","New description",TicketPriority.HIGH,category,subcategory));
-        assertThrows(TicketClosedException.class,()->ticket.assignTo(mock(User.class)));
+        assertThrows(TicketClosedException.class,()->ticket.assign(mock(User.class)));
     }
     @Test void highAndCriticalPrioritiesRequireAttentionLog(){
         assertTrue(TicketPriority.HIGH.requiresAttentionLog()); assertTrue(TicketPriority.CRITICAL.requiresAttentionLog());
@@ -50,13 +50,13 @@ class TicketTest {
     @Test void closedTicketCanBeReopenedAndKeepsItsAssignee(){
         Ticket ticket=ticket();
         User assignee=mock(User.class);
-        ticket.assignTo(assignee); ticket.changeStatus(TicketStatus.IN_PROGRESS);
+        ticket.assign(assignee); ticket.changeStatus(TicketStatus.IN_PROGRESS);
         ticket.changeStatus(TicketStatus.RESOLVED); ticket.changeStatus(TicketStatus.CLOSED);
 
         ticket.reopen();
 
         assertEquals(TicketStatus.OPEN,ticket.getStatus());
-        assertSame(assignee,ticket.getAssignedTo());
+        assertTrue(ticket.getAssignees().contains(assignee));
     }
 
     @Test void nonClosedTicketCannotBeReopened(){

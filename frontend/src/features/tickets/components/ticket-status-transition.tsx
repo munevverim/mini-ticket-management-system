@@ -51,8 +51,8 @@ export function TicketStatusTransition({ id }: { id: string }) {
   const target = next[ticket.status];
   const privileged = user.role === "MANAGER" || user.role === "ADMIN";
   const creator = user.id === ticket.createdBy.id;
-  const assignee = user.id === ticket.assignedTo?.id;
-  const hasAssignee = !!ticket.assignedTo;
+  const assignee = ticket.assignees.some(a => a.id === user.id);
+  const hasAssignee = ticket.assignees.length > 0;
   const blockingSubtasks = subtasks.filter(item => item.status === "TODO" || item.status === "IN_PROGRESS");
   const blockedBySubtasks = (target === "RESOLVED" || target === "CLOSED") && blockingSubtasks.length > 0;
   const allowed =

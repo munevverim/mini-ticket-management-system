@@ -4,6 +4,8 @@ import com.essa.ticket_management.ticket.api.dto.*;
 import com.essa.ticket_management.ticket.domain.Ticket;
 import com.essa.ticket_management.user.domain.User;
 import org.springframework.stereotype.Component;
+
+import java.util.Comparator;
 @Component
 public class TicketMapper {
     public TicketResponse toResponse(Ticket ticket) {
@@ -11,7 +13,10 @@ public class TicketMapper {
                 ticket.getPriority(), new TicketCategoryResponse(ticket.getCategory().getId(), ticket.getCategory().getCode(),
                 ticket.getCategory().getName(), java.util.List.of()),
                 new TicketSubcategoryResponse(ticket.getSubcategory().getId(), ticket.getSubcategory().getCode(), ticket.getSubcategory().getName()),
-                toUser(ticket.getCreatedBy()), toUser(ticket.getAssignedTo()),
+                toUser(ticket.getCreatedBy()),
+                ticket.getAssignees().stream()
+                        .sorted(Comparator.comparing(User::getName).thenComparing(User::getSurname))
+                        .map(this::toUser).toList(),
                 ticket.getCreatedAt(), ticket.getUpdatedAt());
     }
     private TicketUserResponse toUser(User user) {

@@ -66,7 +66,7 @@ public class TicketAccessPolicy {
     }
 
     private boolean isAssignee(Ticket ticket, User user) {
-        return isSameUser(ticket.getAssignedTo(), user);
+        return ticket.isAssignedTo(user);
     }
 
     private boolean isSameUser(User participant, User user) {

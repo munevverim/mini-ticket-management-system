@@ -21,7 +21,7 @@ class SubtaskAccessPolicyTest {
         Ticket ticket = mock(Ticket.class);
         User assignee = user(Role.USER, UUID.randomUUID());
         User manager = user(Role.MANAGER, UUID.randomUUID());
-        when(ticket.getAssignedTo()).thenReturn(assignee);
+        when(ticket.isAssignedTo(assignee)).thenReturn(true);
 
         assertDoesNotThrow(() -> policy.requireCreate(ticket, assignee));
         assertDoesNotThrow(() -> policy.requireCreate(ticket, manager));
@@ -30,9 +30,7 @@ class SubtaskAccessPolicyTest {
     @Test
     void unrelatedUserCannotCreateSubtask() {
         Ticket ticket = mock(Ticket.class);
-        User assignee = user(Role.USER, UUID.randomUUID());
         when(ticket.getId()).thenReturn(42L);
-        when(ticket.getAssignedTo()).thenReturn(assignee);
         User unrelated = user(Role.USER, UUID.randomUUID());
 
         assertThrows(SubtaskOperationForbiddenException.class,

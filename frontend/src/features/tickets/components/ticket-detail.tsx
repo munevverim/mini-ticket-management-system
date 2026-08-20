@@ -20,8 +20,10 @@ import {
   inputClass,
   PriorityBadge,
   StatusBadge,
+  UserMultiSelect,
 } from "./ticket-ui";
 import { SubtaskSection } from "./subtask-section";
+import type { Ticket, TicketUser } from "../types";
 
 export function TicketDetail({ id }: { id: string }) {
   const queryClient = useQueryClient();
@@ -47,7 +49,7 @@ export function TicketDetail({ id }: { id: string }) {
     !!ticket.data &&
     (canAssign ||
       currentUser.id === ticket.data.createdBy.id ||
-      currentUser.id === ticket.data.assignedTo?.id);
+      ticket.data.assignees.some((a) => a.id === currentUser.id));
   const comments = useQuery({
     queryKey: ["comments", id],
     queryFn: () => getComments(id),
@@ -74,7 +76,7 @@ export function TicketDetail({ id }: { id: string }) {
     },
   });
   const assign = useMutation({
-    mutationFn: (userId: string) => assignTicket(id, userId),
+    mutationFn: (userIds: string[]) => assignTicket(id, userIds),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["ticket", id] });
       queryClient.invalidateQueries({ queryKey: ["ticket-history", id] });
@@ -112,7 +114,7 @@ export function TicketDetail({ id }: { id: string }) {
           <Info label="Oluşturan" value={`${currentTicket.createdBy.name} ${currentTicket.createdBy.surname}`} />
           <Info
             label="Atanan"
-            value={currentTicket.assignedTo ? `${currentTicket.assignedTo.name} ${currentTicket.assignedTo.surname}` : "Atanmadı"}
+            value={currentTicket.assignees.length ? currentTicket.assignees.map((a) => `${a.name} ${a.surname}`).join(", ") : "Atanmadı"}
           />
           <Info label="Öncelik" value={<PriorityBadge priority={currentTicket.priority} />} />
           <Info label="Oluşturma" value={formatDate(currentTicket.createdAt)} />
@@ -193,18 +195,15 @@ export function TicketDetail({ id }: { id: string }) {
               <Info label="Kategori" value={`${currentTicket.category.name} / ${currentTicket.subcategory.name}`} />
               {canAssign ? (
                 <div>
-                  <p className="mb-2 text-xs text-slate-400">Atanacak Kişi</p>
-                  <select
-                    value={currentTicket.assignedTo?.id ?? ""}
-                    disabled={currentTicket.status === "CLOSED" || assign.isPending}
-                    onChange={(event) => assign.mutate(event.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="" disabled>Kişi seçin</option>
-                    {users.data?.content.map((user) => (
-                      <option key={user.id} value={user.id}>{user.name} {user.surname}</option>
-                    ))}
-                  </select>
+                  <p className="mb-2 text-xs text-slate-400">Atanacak Kişiler</p>
+                  <AssigneeEditor
+                    key={currentTicket.id}
+                    ticket={currentTicket}
+                    users={users.data?.content ?? []}
+                    disabled={currentTicket.status === "CLOSED"}
+                    pending={assign.isPending}
+                    onSave={(userIds) => assign.mutate(userIds)}
+                  />
                 </div>
               ) : (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
@@ -349,6 +348,29 @@ function remainingLabel(dueAt: string, observedAt: number) {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest ? `${hours} sa ${rest} dk kaldı` : `${hours} sa kaldı`;
+}
+
+function AssigneeEditor({ ticket, users, disabled, pending, onSave }: {
+  ticket: Ticket;
+  users: TicketUser[];
+  disabled: boolean;
+  pending: boolean;
+  onSave: (userIds: string[]) => void;
+}) {
+  const [selected, setSelected] = useState<string[]>(() => ticket.assignees.map((a) => a.id));
+  return (
+    <div>
+      <UserMultiSelect users={users} selected={selected} onChange={setSelected} disabled={disabled} />
+      <button
+        type="button"
+        disabled={disabled || pending}
+        onClick={() => onSave(selected)}
+        className="mt-3 h-10 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+      >
+        {pending ? "Kaydediliyor..." : "Kaydet"}
+      </button>
+    </div>
+  );
 }
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {

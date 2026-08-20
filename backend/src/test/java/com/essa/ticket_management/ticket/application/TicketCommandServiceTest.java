@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
+import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static com.essa.ticket_management.TestIds.id;
@@ -35,17 +36,35 @@ class TicketCommandServiceTest {
         when(catalogService.requireActiveSelection(1L,11L)).thenReturn(new TicketCatalogService.Selection(category,subcategory));
         when(tickets.save(any(Ticket.class))).thenAnswer(invocation->invocation.getArgument(0));
 
-        service.create(new CreateTicketRequest("Title","Description",TicketPriority.HIGH,1L,11L,id(3)));
+        service.create(new CreateTicketRequest("Title","Description",TicketPriority.HIGH,1L,11L,Set.of(id(3))));
 
         ArgumentCaptor<Ticket> ticket=ArgumentCaptor.forClass(Ticket.class); verify(tickets).save(ticket.capture());
         verify(slaTrackingService).start(ticket.getValue());
-        assertSame(assignee,ticket.getValue().getAssignedTo());
+        assertTrue(ticket.getValue().getAssignees().contains(assignee));
         verify(notificationService).ticketCreated(ticket.getValue(),manager);
         verify(notificationService).ticketAssigned(ticket.getValue(),manager,assignee);
     }
+    @Test void managerCanCreateTicketWithMultipleAssigneesAndNotifyEachOne(){
+        User manager=mock(User.class), firstAssignee=mock(User.class), secondAssignee=mock(User.class);
+        when(manager.getRole()).thenReturn(Role.MANAGER); when(manager.getId()).thenReturn(id(1));
+        when(firstAssignee.getId()).thenReturn(id(3)); when(secondAssignee.getId()).thenReturn(id(4));
+        when(current.get()).thenReturn(manager);
+        when(users.findById(id(3))).thenReturn(Optional.of(firstAssignee));
+        when(users.findById(id(4))).thenReturn(Optional.of(secondAssignee));
+        TicketCategory category=mock(TicketCategory.class); TicketSubcategory subcategory=mock(TicketSubcategory.class);
+        when(catalogService.requireActiveSelection(1L,11L)).thenReturn(new TicketCatalogService.Selection(category,subcategory));
+        when(tickets.save(any(Ticket.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+        service.create(new CreateTicketRequest("Title","Description",TicketPriority.HIGH,1L,11L,Set.of(id(3),id(4))));
+
+        ArgumentCaptor<Ticket> ticket=ArgumentCaptor.forClass(Ticket.class); verify(tickets).save(ticket.capture());
+        assertTrue(ticket.getValue().getAssignees().containsAll(Set.of(firstAssignee,secondAssignee)));
+        verify(notificationService).ticketAssigned(ticket.getValue(),manager,firstAssignee);
+        verify(notificationService).ticketAssigned(ticket.getValue(),manager,secondAssignee);
+    }
     @Test void userCannotAssignWhileCreatingTicket(){
         User actor=mock(User.class); when(actor.getRole()).thenReturn(Role.USER); when(current.get()).thenReturn(actor);
-        assertThrows(TicketOperationForbiddenException.class,()->service.create(new CreateTicketRequest("Title","Description",TicketPriority.LOW,1L,11L,id(3))));
+        assertThrows(TicketOperationForbiddenException.class,()->service.create(new CreateTicketRequest("Title","Description",TicketPriority.LOW,1L,11L,Set.of(id(3)))));
         verifyNoInteractions(tickets,notificationService);
     }
     @Test void userCannotUpdateAnotherUsersTicket(){
@@ -60,7 +79,24 @@ class TicketCommandServiceTest {
         User manager=mock(User.class), assignee=mock(User.class); Ticket ticket=mock(Ticket.class);
         when(manager.getRole()).thenReturn(Role.MANAGER); when(tickets.findDetailedByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
         when(current.get()).thenReturn(manager); when(users.findById(id(3))).thenReturn(Optional.of(assignee));
-        service.assign(7L,new AssignTicketRequest(id(3))); verify(ticket).assignTo(assignee);
+        when(ticket.getAssignees()).thenReturn(Set.of());
+        service.assign(7L,new AssignTicketRequest(Set.of(id(3)))); verify(ticket).reassign(Set.of(assignee));
+    }
+    @Test void managerAssigningMultipleUsersNotifiesOnlyNewAssignees(){
+        User manager=mock(User.class), existingAssignee=mock(User.class), newAssignee=mock(User.class); Ticket ticket=mock(Ticket.class);
+        when(manager.getRole()).thenReturn(Role.MANAGER); when(manager.getId()).thenReturn(id(1));
+        when(existingAssignee.getId()).thenReturn(id(3)); when(newAssignee.getId()).thenReturn(id(4));
+        when(tickets.findDetailedByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
+        when(current.get()).thenReturn(manager);
+        when(users.findById(id(3))).thenReturn(Optional.of(existingAssignee));
+        when(users.findById(id(4))).thenReturn(Optional.of(newAssignee));
+        when(ticket.getAssignees()).thenReturn(Set.of(existingAssignee));
+
+        service.assign(7L,new AssignTicketRequest(Set.of(id(3),id(4))));
+
+        verify(ticket).reassign(Set.of(existingAssignee,newAssignee));
+        verify(notificationService,never()).ticketAssigned(ticket,manager,existingAssignee);
+        verify(notificationService).ticketAssigned(ticket,manager,newAssignee);
     }
     @Test void changeStatusLoadsTicketWithWriteLock(){
         User owner=mock(User.class); Ticket ticket=mock(Ticket.class);
@@ -78,7 +114,7 @@ class TicketCommandServiceTest {
     }
     @Test void assignedUserCanTakeTicketIntoProgress(){
         User creator=mock(User.class), assignee=mock(User.class); Ticket ticket=mock(Ticket.class);
-        when(ticket.getCreatedBy()).thenReturn(creator); when(ticket.getAssignedTo()).thenReturn(assignee);
+        when(ticket.getCreatedBy()).thenReturn(creator); when(ticket.isAssignedTo(assignee)).thenReturn(true);
         when(ticket.getStatus()).thenReturn(TicketStatus.OPEN);
         when(creator.getId()).thenReturn(id(1)); when(assignee.getId()).thenReturn(id(2)); when(assignee.getRole()).thenReturn(Role.USER);
         when(tickets.findDetailedByIdForUpdate(8L)).thenReturn(Optional.of(ticket)); when(current.get()).thenReturn(assignee);
@@ -104,9 +140,9 @@ class TicketCommandServiceTest {
     }
     @Test void ticketWithIncompleteSubtasksCannotBeResolved(){
         User assignee=mock(User.class); Ticket ticket=mock(Ticket.class);
-        when(ticket.getAssignedTo()).thenReturn(assignee);
+        when(ticket.isAssignedTo(assignee)).thenReturn(true);
         when(ticket.getStatus()).thenReturn(TicketStatus.IN_PROGRESS);
-        when(assignee.getId()).thenReturn(id(2)); when(assignee.getRole()).thenReturn(Role.USER);
+        when(assignee.getRole()).thenReturn(Role.USER);
         when(tickets.findDetailedByIdForUpdate(16L)).thenReturn(Optional.of(ticket)); when(current.get()).thenReturn(assignee);
         when(subtasks.existsByTicketIdAndStatusIn(eq(16L), anyCollection())).thenReturn(true);
 

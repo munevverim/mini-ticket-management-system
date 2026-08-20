@@ -39,7 +39,7 @@ public class TicketReportService {
                        COUNT(*) FILTER (WHERE t.status='IN_PROGRESS') in_progress_count,
                        COUNT(*) FILTER (WHERE t.status='RESOLVED') resolved_count,
                        COUNT(*) FILTER (WHERE t.status='CLOSED') closed_count,
-                       COUNT(*) FILTER (WHERE t.assigned_to IS NULL) unassigned_count,
+                       COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM ticket_assignees ta2 WHERE ta2.ticket_id=t.id)) unassigned_count,
                        COUNT(*) FILTER (WHERE t.priority IN ('HIGH','CRITICAL')) high_priority_count,
                        AVG(EXTRACT(EPOCH FROM (s.first_response_at-s.started_at))/3600.0)
                            FILTER (WHERE s.first_response_at IS NOT NULL) avg_first_response_hours,
@@ -54,7 +54,7 @@ public class TicketReportService {
                             (s.resolved_at IS NULL AND CURRENT_TIMESTAMP>s.resolution_due_at))) active_sla_breached
                 FROM tickets t JOIN ticket_slas s ON s.ticket_id=t.id
                 WHERE t.created_at>=:from AND t.created_at<:to
-                  AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
+                  AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=t.id AND ta.user_id=:assigneeId))
                 """, params);
 
         long total = number(summaryRow, "total").longValue();
@@ -85,17 +85,17 @@ public class TicketReportService {
                 WITH events AS (
                     SELECT (t.created_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 1 created_count, 0 closed_count
                     FROM tickets t WHERE t.created_at>=:from AND t.created_at<:to
-                      AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
+                      AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=t.id AND ta.user_id=:assigneeId))
                     UNION ALL
                     SELECT (s.closed_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 0, 1
                     FROM tickets t JOIN ticket_slas s ON s.ticket_id=t.id
                     WHERE s.closed_at IS NOT NULL AND s.closed_at>=:from AND s.closed_at<:to
-                      AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
+                      AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=t.id AND ta.user_id=:assigneeId))
                     UNION ALL
                     SELECT (c.closed_at AT TIME ZONE 'Europe/Istanbul')::date AS report_date, 0, 1
                     FROM tickets t JOIN ticket_sla_cycles c ON c.ticket_id=t.id
                     WHERE c.closed_at IS NOT NULL AND c.closed_at>=:from AND c.closed_at<:to
-                      AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
+                      AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=t.id AND ta.user_id=:assigneeId))
                 )
                 SELECT report_date, SUM(created_count) created_count, SUM(closed_count) closed_count
                 FROM events GROUP BY report_date ORDER BY report_date
@@ -108,7 +108,7 @@ public class TicketReportService {
                             WHEN CURRENT_DATE-(created_at AT TIME ZONE 'Europe/Istanbul')::date<=7 THEN '4_7_DAYS'
                             ELSE 'OVER_7_DAYS' END bucket, COUNT(*) count
                 FROM tickets WHERE status<>'CLOSED' AND created_at>=:from AND created_at<:to
-                  AND (:filterAssignee=false OR assigned_to=:assigneeId)
+                  AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=tickets.id AND ta.user_id=:assigneeId))
                 GROUP BY bucket
                 """, params, (rs, rowNum) -> new TicketReportResponse.AgingBucket(rs.getString("bucket"), rs.getLong("count")));
 
@@ -118,9 +118,9 @@ public class TicketReportService {
                        COUNT(*) FILTER (WHERE t.status='IN_PROGRESS') in_progress_count,
                        COUNT(*) FILTER (WHERE t.status='RESOLVED') resolved_count,
                        COUNT(*) FILTER (WHERE t.status='CLOSED') closed_count
-                FROM tickets t JOIN users u ON u.id=t.assigned_to
+                FROM ticket_assignees ta JOIN tickets t ON t.id=ta.ticket_id JOIN users u ON u.id=ta.user_id
                 WHERE t.created_at>=:from AND t.created_at<:to
-                  AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
+                  AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta2 WHERE ta2.ticket_id=t.id AND ta2.user_id=:assigneeId))
                 GROUP BY u.id,u.name,u.surname ORDER BY total DESC LIMIT 10
                 """, params, (rs, rowNum) -> new TicketReportResponse.AssigneeWorkload(
                 rs.getObject("id", UUID.class), rs.getString("full_name"), rs.getLong("total"),
@@ -128,11 +128,15 @@ public class TicketReportService {
                 rs.getLong("resolved_count"), rs.getLong("closed_count")));
 
         List<TicketReportResponse.OldestTicket> oldest = jdbc.query("""
-                SELECT t.id,t.title,t.priority,t.status,CONCAT(u.name,' ',u.surname) assignee_name,t.created_at,
+                SELECT t.id,t.title,t.priority,t.status,
+                       (SELECT string_agg(u.name || ' ' || u.surname, ', ')
+                        FROM ticket_assignees ta JOIN users u ON u.id=ta.user_id
+                        WHERE ta.ticket_id=t.id) assignee_name,
+                       t.created_at,
                        CURRENT_DATE-(t.created_at AT TIME ZONE 'Europe/Istanbul')::date age_days
-                FROM tickets t LEFT JOIN users u ON u.id=t.assigned_to
+                FROM tickets t
                 WHERE t.status<>'CLOSED' AND t.created_at>=:from AND t.created_at<:to
-                  AND (:filterAssignee=false OR t.assigned_to=:assigneeId)
+                  AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=t.id AND ta.user_id=:assigneeId))
                 ORDER BY t.created_at LIMIT 8
                 """, params, (rs, rowNum) -> new TicketReportResponse.OldestTicket(
                 rs.getLong("id"), rs.getString("title"), rs.getString("priority"), rs.getString("status"),
@@ -145,7 +149,7 @@ public class TicketReportService {
                                                                    MapSqlParameterSource params) {
         Map<String, Long> counts = new HashMap<>();
         jdbc.queryForList("SELECT " + column + " key,COUNT(*) count FROM tickets WHERE created_at>=:from AND created_at<:to " +
-                        "AND (:filterAssignee=false OR assigned_to=:assigneeId) GROUP BY " + column, params)
+                        "AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=tickets.id AND ta.user_id=:assigneeId)) GROUP BY " + column, params)
                 .forEach(row -> counts.put((String) row.get("key"), ((Number) row.get("count")).longValue()));
         return keys.stream().map(key -> {
             long count = counts.getOrDefault(key, 0L);

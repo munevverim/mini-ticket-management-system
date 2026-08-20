@@ -15,8 +15,6 @@ import com.essa.ticket_management.user.infrastructure.persistence.UserRepository
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,77 +31,68 @@ public class NotificationService {
     private final OutboxEventRepository outbox;
     private final ObjectMapper objectMapper;
     private final UserRepository users;
-    private final MessageSource messageSource;
     private final NotificationPreferenceService preferenceService;
+    private final NotificationTemplateRegistry templates;
 
     public void ticketCreated(Ticket ticket, User actor) {
-        users.findAllByRoleIn(List.of(Role.MANAGER, Role.ADMIN)).stream().filter(u -> !u.getId().equals(actor.getId())).forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_CREATED,
-                message("notification.ticket.created.title"),
-                message("notification.ticket.created.message", ticket.getId(), actor.getName())));
+        NotificationTemplateContext context = NotificationTemplateContext.ticket(ticket, actor);
+        users.findAllByRoleIn(List.of(Role.MANAGER, Role.ADMIN)).stream().filter(u -> !u.getId().equals(actor.getId()))
+                .forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_CREATED, context));
     }
 
     public void ticketAssigned(Ticket ticket, User actor, User recipient) {
         publish(ticket, actor, recipient, NotificationType.TICKET_ASSIGNED,
-                message("notification.ticket.assigned.title"),
-                message("notification.ticket.assigned.message", ticket.getId()));
+                NotificationTemplateContext.ticket(ticket, actor));
     }
 
     public void ticketUpdated(Ticket ticket, User actor) {
-        recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_UPDATED,
-                message("notification.ticket.updated.title"),
-                message("notification.ticket.updated.message", ticket.getId())));
+        NotificationTemplateContext context = NotificationTemplateContext.ticket(ticket, actor);
+        recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_UPDATED, context));
     }
 
     public void ticketReopened(Ticket ticket, User actor, String reason) {
-        recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_REOPENED,
-                message("notification.ticket.reopened.title"),
-                message("notification.ticket.reopened.message", ticket.getId(), reason)));
+        NotificationTemplateContext context = NotificationTemplateContext.ticketReopened(ticket, actor, reason);
+        recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_REOPENED, context));
     }
 
     public void ticketDeleted(Ticket ticket, User actor) {
-        recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_DELETED,
-                message("notification.ticket.deleted.title"),
-                message("notification.ticket.deleted.message", ticket.getId())));
+        NotificationTemplateContext context = NotificationTemplateContext.ticket(ticket, actor);
+        recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_DELETED, context));
     }
 
     public void commentAdded(Ticket ticket, User actor) {
-        recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.COMMENT_ADDED,
-                message("notification.comment.added.title"),
-                message("notification.comment.added.message", ticket.getId(), actor.getName())));
+        NotificationTemplateContext context = NotificationTemplateContext.ticket(ticket, actor);
+        recipients(ticket, actor).forEach(u -> publish(ticket, actor, u, NotificationType.COMMENT_ADDED, context));
     }
 
     public void subtaskAssigned(Subtask subtask, User actor, User recipient) {
         if (recipient.getId().equals(actor.getId())) return;
         publish(subtask.getTicket(), actor, recipient, NotificationType.SUBTASK_ASSIGNED,
-                message("notification.subtask.assigned.title"),
-                message("notification.subtask.assigned.message", subtask.getTicket().getId(), subtask.getTitle()));
+                NotificationTemplateContext.subtask(subtask, actor));
     }
 
     public void subtaskCompleted(Subtask subtask, User actor) {
+        NotificationTemplateContext context = NotificationTemplateContext.subtask(subtask, actor);
         recipients(subtask.getTicket(), actor).forEach(recipient -> publish(subtask.getTicket(), actor, recipient,
-                NotificationType.SUBTASK_COMPLETED, message("notification.subtask.completed.title"),
-                message("notification.subtask.completed.message", subtask.getTitle(), subtask.getTicket().getId())));
+                NotificationType.SUBTASK_COMPLETED, context));
     }
 
     public void subtaskReopened(Subtask subtask, User actor) {
         User recipient = subtask.getAssignedTo();
         if (recipient == null || recipient.getId().equals(actor.getId())) return;
         publish(subtask.getTicket(), actor, recipient, NotificationType.SUBTASK_REOPENED,
-                message("notification.subtask.reopened.title"),
-                message("notification.subtask.reopened.message", subtask.getTitle(), subtask.getTicket().getId()));
+                NotificationTemplateContext.subtask(subtask, actor));
     }
 
     public void slaAlert(Ticket ticket, NotificationType type, String title, String message) {
-        Set<User> recipients = new LinkedHashSet<>();
-        if (ticket.getAssignedTo() != null) recipients.add(ticket.getAssignedTo());
+        Set<User> recipients = new LinkedHashSet<>(ticket.getAssignees());
         recipients.addAll(users.findAllByRoleIn(List.of(Role.MANAGER, Role.ADMIN)));
         recipients.forEach(recipient -> publish(ticket, null, recipient, type, title, message));
     }
 
     public void resolutionSlaAlert(Ticket ticket, NotificationType type, String title, String message) {
-        Set<User> recipients = new LinkedHashSet<>();
-        if (ticket.getAssignedTo() != null) recipients.add(ticket.getAssignedTo());
-        if (type != NotificationType.SLA_RESOLUTION_APPROACHING || ticket.getAssignedTo() == null) {
+        Set<User> recipients = new LinkedHashSet<>(ticket.getAssignees());
+        if (type != NotificationType.SLA_RESOLUTION_APPROACHING || ticket.getAssignees().isEmpty()) {
             recipients.addAll(users.findAllByRoleIn(List.of(Role.MANAGER, Role.ADMIN)));
         }
         recipients.forEach(recipient -> publish(ticket, null, recipient, type, title, message));
@@ -113,13 +102,19 @@ public class NotificationService {
         Set<User> result = new LinkedHashSet<>();
         if (ticket.getCreatedBy() != null && !ticket.getCreatedBy().getId().equals(actor.getId()))
             result.add(ticket.getCreatedBy());
-        if (ticket.getAssignedTo() != null && !ticket.getAssignedTo().getId().equals(actor.getId()))
-            result.add(ticket.getAssignedTo());
+        ticket.getAssignees().stream()
+                .filter(assignee -> !assignee.getId().equals(actor.getId()))
+                .forEach(result::add);
         return result;
     }
 
-    private String message(String key, Object... arguments) {
-        return messageSource.getMessage(key, arguments, LocaleContextHolder.getLocale());
+    private void publish(Ticket ticket, User actor, User recipient, NotificationType type, NotificationTemplateContext context) {
+        if (!preferenceService.isEnabled(recipient, type)) {
+            log.debug("Notification skipped by user preference. type={}, recipientId={}", type, recipient.getId());
+            return;
+        }
+        NotificationTemplate template = templates.require(type);
+        persist(ticket, actor, recipient, type, template.title(context), template.message(context));
     }
 
     private void publish(Ticket ticket, User actor, User recipient, NotificationType type, String title, String message) {
@@ -127,6 +122,10 @@ public class NotificationService {
             log.debug("Notification skipped by user preference. type={}, recipientId={}", type, recipient.getId());
             return;
         }
+        persist(ticket, actor, recipient, type, title, message);
+    }
+
+    private void persist(Ticket ticket, User actor, User recipient, NotificationType type, String title, String message) {
         Notification n = notifications.save(new Notification(recipient, actor, ticket, type, title, message));
         NotificationMessage event = new NotificationMessage(recipient.getId(), toResponse(n));
         OutboxEvent outboxEvent = outbox.save(new OutboxEvent("NOTIFICATION", n.getId(), type.name(), objectMapper.writeValueAsString(event)));

@@ -1,5 +1,10 @@
 package com.essa.ticket_management.sla.domain;
 
 public enum SlaState {
-    PENDING, MET, BREACHED
+    //Sla henüz tamamlanmadı
+    PENDING,
+    //Sla hedef süre içinde tamamlandı
+    MET,
+    //Sla hedef süreyi aştı
+    BREACHED
 }

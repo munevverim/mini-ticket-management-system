@@ -17,7 +17,7 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
     List<Subtask> findAllByTicketIdOrderByCreatedAtAscIdAsc(Long ticketId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths = {"ticket", "ticket.createdBy", "ticket.assignedTo", "createdBy", "assignedTo"})
+    @EntityGraph(attributePaths = {"ticket", "ticket.createdBy", "ticket.assignees", "createdBy", "assignedTo"})
     @Query("select s from Subtask s where s.id = :id")
     Optional<Subtask> findDetailedByIdForUpdate(Long id);
 

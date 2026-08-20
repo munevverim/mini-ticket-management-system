@@ -18,7 +18,10 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class TicketCommandService {
@@ -37,25 +40,27 @@ public class TicketCommandService {
     @Transactional
     public TicketResponse create(CreateTicketRequest request) {
         User actor=currentUserProvider.get();
-        User assignee = null;
-        if (request.assigneeId() != null) {
+        Set<User> assignees = new LinkedHashSet<>();
+        if (request.assigneeIds() != null && !request.assigneeIds().isEmpty()) {
             accessPolicy.requireAssign(null, actor);
-            assignee = users.findById(request.assigneeId())
-                    .orElseThrow(() -> new UserNotFoundException(request.assigneeId()));
+            for (UUID assigneeId : request.assigneeIds()) {
+                assignees.add(users.findById(assigneeId).orElseThrow(() -> new UserNotFoundException(assigneeId)));
+            }
         }
         var selection = catalogService.requireActiveSelection(request.categoryId(), request.subcategoryId());
         Ticket ticket=tickets.save(new Ticket(request.title().trim(),request.description().trim(),request.priority(),
                 selection.category(), selection.subcategory(), actor));
         slaTrackingService.start(ticket);
         historyService.record(ticket, actor, TicketHistoryEventType.CREATED, null, ticket.getTitle());
-        if (assignee != null) ticket.assignTo(assignee);
-        if (assignee != null) historyService.record(ticket, actor, TicketHistoryEventType.ASSIGNED, null,
-                assignee.getName() + " " + assignee.getSurname());
+        if (!assignees.isEmpty()) {
+            assignees.forEach(ticket::assign);
+            historyService.record(ticket, actor, TicketHistoryEventType.ASSIGNED, null, names(assignees));
+        }
         notificationService.ticketCreated(ticket,actor);
-        if (assignee != null) notificationService.ticketAssigned(ticket,actor,assignee);
+        assignees.forEach(assignee -> notificationService.ticketAssigned(ticket,actor,assignee));
         log.info("Ticket created. ticketId={}, createdBy={}, priority={}", ticket.getId(), actor.getId(), ticket.getPriority());
-        if (assignee != null) log.info("Ticket assigned during creation. ticketId={}, actorId={}, assigneeId={}",
-                ticket.getId(), actor.getId(), assignee.getId());
+        if (!assignees.isEmpty()) log.info("Ticket assigned during creation. ticketId={}, actorId={}, assigneeIds={}",
+                ticket.getId(), actor.getId(), assignees.stream().map(User::getId).toList());
         if(ticket.getPriority().requiresAttentionLog())
             log.warn("High-priority ticket created. ticketId={}, priority={}, createdBy={}",ticket.getId(),ticket.getPriority(),actor.getId());
         return mapper.toResponse(ticket);
@@ -83,15 +88,25 @@ public class TicketCommandService {
     public TicketResponse assign(Long id,AssignTicketRequest request) {
         Ticket ticket=findForUpdate(id); User actor=currentUserProvider.get();
         accessPolicy.requireAssign(id, actor);
-        User previousAssignee = ticket.getAssignedTo();
-        User assignee=users.findById(request.userId()).orElseThrow(()->new UserNotFoundException(request.userId()));
-        ticket.assignTo(assignee);
+        Set<User> previousAssignees = new LinkedHashSet<>(ticket.getAssignees());
+        Set<User> newAssignees = new LinkedHashSet<>();
+        for (UUID userId : request.userIds()) {
+            newAssignees.add(users.findById(userId).orElseThrow(() -> new UserNotFoundException(userId)));
+        }
+        ticket.reassign(newAssignees);
         historyService.record(ticket, actor, TicketHistoryEventType.ASSIGNED,
-                previousAssignee == null ? null : previousAssignee.getName() + " " + previousAssignee.getSurname(),
-                assignee.getName() + " " + assignee.getSurname());
-        notificationService.ticketAssigned(ticket,actor,assignee);
-        log.info("Ticket assigned. ticketId={}, actorId={}, assigneeId={}", ticket.getId(), actor.getId(), assignee.getId());
+                previousAssignees.isEmpty() ? null : names(previousAssignees),
+                newAssignees.isEmpty() ? null : names(newAssignees));
+        Set<User> addedAssignees = new LinkedHashSet<>(newAssignees);
+        addedAssignees.removeIf(previousAssignees::contains);
+        addedAssignees.forEach(assignee -> notificationService.ticketAssigned(ticket,actor,assignee));
+        log.info("Ticket assigned. ticketId={}, actorId={}, assigneeIds={}", ticket.getId(), actor.getId(),
+                newAssignees.stream().map(User::getId).toList());
         return mapper.toResponse(ticket);
+    }
+
+    private String names(Set<User> users) {
+        return users.stream().map(user -> user.getName() + " " + user.getSurname()).collect(Collectors.joining(", "));
     }
     @Transactional
     public TicketResponse changeStatus(Long id,ChangeTicketStatusRequest request) {

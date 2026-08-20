@@ -10,7 +10,7 @@ export type SlaOperation = {
   priority: TicketPriority;
   ticketStatus: TicketStatus;
   categoryName: string;
-  assignee: TicketUser | null;
+  assignees: TicketUser[];
   slaPhase: SlaPhase;
   operationalState: SlaOperationalState;
   dueAt: string;
@@ -44,4 +44,28 @@ export type SlaOperationParams = {
 
 export async function getSlaOperations(params: SlaOperationParams) {
   return (await apiClient.get<SlaOperationsResponse>("/sla/operations", { params })).data;
+}
+
+export type SlaPolicy = {
+  id: number;
+  name: string;
+  priority: TicketPriority;
+  version: number;
+  responseTargetSeconds: number;
+  resolutionTargetSeconds: number;
+  effectiveFrom: string;
+};
+
+export type UpdateSlaPolicyPayload = {
+  name: string;
+  responseTargetSeconds: number;
+  resolutionTargetSeconds: number;
+};
+
+export async function getSlaPolicies() {
+  return (await apiClient.get<SlaPolicy[]>("/sla/policies")).data;
+}
+
+export async function updateSlaPolicy(priority: TicketPriority, payload: UpdateSlaPolicyPayload) {
+  return (await apiClient.put<SlaPolicy>(`/sla/policies/${priority}`, payload)).data;
 }

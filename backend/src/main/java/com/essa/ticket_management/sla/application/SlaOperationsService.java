@@ -15,7 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -24,25 +27,22 @@ public class SlaOperationsService {
     private static final String ROWS_SQL = """
             WITH sla_rows AS (
                 SELECT t.id ticket_id, t.title, t.priority, t.status ticket_status,
-                       c.id category_id, c.name category_name, u.id assignee_id, u.name assignee_name,
-                       u.surname assignee_surname, u.email assignee_email,
+                       c.id category_id, c.name category_name,
                        'RESPONSE' sla_phase, s.response_due_at due_at,
                        s.first_response_at completed_at, s.response_state stored_state,
                        s.started_at + s.response_target_seconds * interval '0.8 second' warning_at
                 FROM ticket_slas s
                 JOIN tickets t ON t.id=s.ticket_id
                 JOIN ticket_categories c ON c.id=t.category_id
-                LEFT JOIN users u ON u.id=t.assigned_to
                 UNION ALL
                 SELECT t.id, t.title, t.priority, t.status,
-                       c.id, c.name, u.id, u.name, u.surname, u.email,
+                       c.id, c.name,
                        'RESOLUTION', s.resolution_due_at,
                        s.resolved_at, s.resolution_state,
                        s.started_at + s.resolution_target_seconds * interval '0.8 second'
                 FROM ticket_slas s
                 JOIN tickets t ON t.id=s.ticket_id
                 JOIN ticket_categories c ON c.id=t.category_id
-                LEFT JOIN users u ON u.id=t.assigned_to
             ), classified AS (
                 SELECT *, CASE
                     WHEN stored_state='BREACHED' OR (completed_at IS NULL AND due_at<=:now) THEN 'BREACHED'
@@ -73,18 +73,16 @@ public class SlaOperationsService {
                          WHEN 'ON_TRACK' THEN 3 ELSE 4 END, due_at, ticket_id
                 LIMIT :limit OFFSET :offset
                 """.formatted(filters), params, (rs, rowNum) -> {
-            UUID userId = rs.getObject("assignee_id", UUID.class);
-            TicketUserResponse assignee = userId == null ? null : new TicketUserResponse(userId,
-                    rs.getString("assignee_name"), rs.getString("assignee_surname"), rs.getString("assignee_email"));
             Instant dueAt = rs.getTimestamp("due_at").toInstant();
             var completedTimestamp = rs.getTimestamp("completed_at");
             return new SlaOperationsResponse.Item(rs.getLong("ticket_id"), rs.getString("title"),
                     TicketPriority.valueOf(rs.getString("priority")), TicketStatus.valueOf(rs.getString("ticket_status")),
-                    rs.getString("category_name"), assignee, SlaPhase.valueOf(rs.getString("sla_phase")),
+                    rs.getString("category_name"), List.of(), SlaPhase.valueOf(rs.getString("sla_phase")),
                     SlaOperationalState.valueOf(rs.getString("operational_state")), dueAt,
                     completedTimestamp == null ? null : completedTimestamp.toInstant(),
                     dueAt.getEpochSecond() - now.getEpochSecond());
         });
+        items = attachAssignees(items);
 
         MapSqlParameterSource summaryParams = new MapSqlParameterSource("now", Timestamp.from(now));
         String summaryFilters = filters(search, null, phase, priority, ticketStatus, assigneeId, unassigned, categoryId, summaryParams);
@@ -102,6 +100,28 @@ public class SlaOperationsService {
                 page, size, total, totalPages, page == 0, page + 1 >= totalPages);
     }
 
+    private List<SlaOperationsResponse.Item> attachAssignees(List<SlaOperationsResponse.Item> items) {
+        List<Long> ticketIds = items.stream().map(SlaOperationsResponse.Item::ticketId).distinct().toList();
+        if (ticketIds.isEmpty()) return items;
+        Map<Long, List<TicketUserResponse>> assigneesByTicket = jdbc.query("""
+                SELECT ta.ticket_id, u.id, u.name, u.surname, u.email
+                FROM ticket_assignees ta JOIN users u ON u.id=ta.user_id
+                WHERE ta.ticket_id IN (:ticketIds)
+                ORDER BY u.name, u.surname
+                """, new MapSqlParameterSource("ticketIds", ticketIds), rs -> {
+            Map<Long, List<TicketUserResponse>> result = new LinkedHashMap<>();
+            while (rs.next()) {
+                result.computeIfAbsent(rs.getLong("ticket_id"), key -> new ArrayList<>())
+                        .add(new TicketUserResponse(rs.getObject("id", UUID.class),
+                                rs.getString("name"), rs.getString("surname"), rs.getString("email")));
+            }
+            return result;
+        });
+        return items.stream().map(item -> new SlaOperationsResponse.Item(item.ticketId(), item.title(), item.priority(),
+                item.ticketStatus(), item.categoryName(), assigneesByTicket.getOrDefault(item.ticketId(), List.of()),
+                item.slaPhase(), item.operationalState(), item.dueAt(), item.completedAt(), item.remainingSeconds())).toList();
+    }
+
     private String filters(String search, SlaOperationalState state, SlaPhase phase,
                            TicketPriority priority, TicketStatus ticketStatus,
                            UUID assigneeId, boolean unassigned, Long categoryId, MapSqlParameterSource params) {
@@ -114,8 +134,11 @@ public class SlaOperationsService {
         if (phase != null) { sql.append(" AND sla_phase=:phase"); params.addValue("phase", phase.name()); }
         if (priority != null) { sql.append(" AND priority=:priority"); params.addValue("priority", priority.name()); }
         if (ticketStatus != null) { sql.append(" AND ticket_status=:ticketStatus"); params.addValue("ticketStatus", ticketStatus.name()); }
-        if (assigneeId != null) { sql.append(" AND assignee_id=:assigneeId"); params.addValue("assigneeId", assigneeId); }
-        if (unassigned) sql.append(" AND assignee_id IS NULL");
+        if (assigneeId != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=ticket_id AND ta.user_id=:assigneeId)");
+            params.addValue("assigneeId", assigneeId);
+        }
+        if (unassigned) sql.append(" AND NOT EXISTS (SELECT 1 FROM ticket_assignees ta WHERE ta.ticket_id=ticket_id)");
         if (categoryId != null) { sql.append(" AND category_id=:categoryId"); params.addValue("categoryId", categoryId); }
         return sql.toString();
     }

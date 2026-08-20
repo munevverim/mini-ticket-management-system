@@ -21,6 +21,7 @@ import java.util.UUID;
 import java.time.Clock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.*;
 
@@ -45,14 +46,12 @@ class SubtaskCommandServiceTest {
     }
 
     @Test
-    void createsSubtaskWithTicketAssigneeWhenRequestHasNoAssignee() {
+    void createsUnassignedSubtaskWhenRequestHasNoAssignee() {
         Ticket ticket = mock(Ticket.class);
         User actor = mock(User.class);
-        User ticketAssignee = mock(User.class);
         SubtaskResponse response = mock(SubtaskResponse.class);
         when(tickets.findDetailedByIdForUpdate(42L)).thenReturn(Optional.of(ticket));
         when(currentUserProvider.get()).thenReturn(actor);
-        when(ticket.getAssignedTo()).thenReturn(ticketAssignee);
         when(subtasks.save(any(Subtask.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(mapper.toResponse(any(Subtask.class))).thenReturn(response);
 
@@ -64,7 +63,7 @@ class SubtaskCommandServiceTest {
         Subtask saved = captor.getValue();
         assertEquals("Kurulum yap", saved.getTitle());
         assertEquals("Kurumsal ayarları uygula", saved.getDescription());
-        assertSame(ticketAssignee, saved.getAssignedTo());
+        assertNull(saved.getAssignedTo());
         assertSame(actor, saved.getCreatedBy());
         assertSame(response, result);
         verify(accessPolicy).requireCreate(ticket, actor);

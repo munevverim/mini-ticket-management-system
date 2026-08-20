@@ -79,7 +79,7 @@ export function SlaOperationsContent() {
             <tbody>{query.data.content.map(item => <tr key={`${item.ticketId}-${item.slaPhase}`} className="border-b border-slate-100 hover:bg-slate-50">
               <td className="px-3 py-4"><Link href={`/tickets/${item.ticketId}`} className="font-semibold text-slate-900 hover:text-blue-600">TAL-{item.ticketId} · {item.title}</Link><p className="mt-1 text-xs text-slate-400">{item.categoryName}</p></td>
               <td><StatusBadge status={item.ticketStatus}/></td><td><PriorityBadge priority={item.priority}/></td>
-              <td>{item.assignee ? `${item.assignee.name} ${item.assignee.surname}` : "Atanmadı"}</td>
+              <td>{item.assignees.length ? item.assignees.map(a => `${a.name} ${a.surname}`).join(", ") : "Atanmadı"}</td>
               <td>{item.slaPhase === "RESPONSE" ? "İlk yanıt" : "Çözüm"}</td>
               <td><p>{formatDate(item.dueAt)}</p>{item.completedAt && <p className="mt-1 text-xs text-slate-400">Tamamlanma: {formatDate(item.completedAt)}</p>}</td>
               <td><SlaStateBadge state={item.operationalState} seconds={item.remainingSeconds}/></td>

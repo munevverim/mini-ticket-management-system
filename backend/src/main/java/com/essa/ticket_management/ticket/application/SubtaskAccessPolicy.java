@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SubtaskAccessPolicy {
     public void requireCreate(Ticket ticket, User actor) {
-        if (!hasManagementPrivileges(actor) && !isSameUser(ticket.getAssignedTo(), actor)) {
+        if (!hasManagementPrivileges(actor) && !ticket.isAssignedTo(actor)) {
             deny(ticket.getId());
         }
     }

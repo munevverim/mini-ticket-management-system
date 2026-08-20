@@ -2,6 +2,7 @@ package com.essa.ticket_management.ticket.infrastructure.persistence;
 
 import com.essa.ticket_management.ticket.api.dto.TicketFilter;
 import com.essa.ticket_management.ticket.domain.Ticket;
+import jakarta.persistence.criteria.JoinType;
 import org.springframework.data.jpa.domain.Specification;
 import java.util.UUID;
 public final class TicketSpecifications {
@@ -10,7 +11,7 @@ public final class TicketSpecifications {
         return Specification.allOf(
                 containsText(f.search()),
                 equal("status", f.status()), equal("priority", f.priority()),
-                relatedId("assignedTo", f.assignedTo()), relatedId("createdBy", f.createdBy()));
+                assignedTo(f.assignedTo()), relatedId("createdBy", f.createdBy()));
     }
     private static Specification<Ticket> containsText(String search) {
         if (search == null || search.isBlank()) return Specification.unrestricted();
@@ -24,5 +25,11 @@ public final class TicketSpecifications {
     }
     private static Specification<Ticket> relatedId(String field,UUID id) {
         return id == null ? Specification.unrestricted() : (root,q,cb)->cb.equal(root.get(field).get("id"),id);
+    }
+    private static Specification<Ticket> assignedTo(UUID id) {
+        return id == null ? Specification.unrestricted() : (root,query,cb) -> {
+            query.distinct(true);
+            return cb.equal(root.join("assignees", JoinType.LEFT).get("id"), id);
+        };
     }
 }

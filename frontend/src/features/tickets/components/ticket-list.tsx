@@ -130,8 +130,8 @@ export function TicketList({
                       <PriorityBadge priority={ticket.priority} />
                     </td>
                     <td>
-                      {ticket.assignedTo
-                        ? `${ticket.assignedTo.name} ${ticket.assignedTo.surname}`
+                      {ticket.assignees.length
+                        ? ticket.assignees.map((a) => `${a.name} ${a.surname}`).join(", ")
                         : "—"}
                     </td>
                     <td className="text-slate-500">

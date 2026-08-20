@@ -119,7 +119,7 @@ public class SubtaskCommandService {
     }
 
     private User resolveAssignee(Ticket ticket, User actor, CreateSubtaskRequest request) {
-        if (request.assigneeId() == null) return ticket.getAssignedTo();
+        if (request.assigneeId() == null) return null;
 
         accessPolicy.requireAssign(ticket.getId(), actor);
         return users.findById(request.assigneeId())

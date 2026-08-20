@@ -9,7 +9,7 @@ export type TicketCategory = { id: number; code: string; name: string; subcatego
 export type Ticket = {
   id: number; title: string; description: string; status: TicketStatus;
   priority: TicketPriority; category: Omit<TicketCategory, "subcategories">;
-  subcategory: TicketSubcategory; createdBy: TicketUser; assignedTo: TicketUser | null;
+  subcategory: TicketSubcategory; createdBy: TicketUser; assignees: TicketUser[];
   createdAt: string; updatedAt: string;
 };
 export type SlaState = "PENDING" | "MET" | "BREACHED";

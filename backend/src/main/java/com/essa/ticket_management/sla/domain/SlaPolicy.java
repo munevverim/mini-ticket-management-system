@@ -43,6 +43,22 @@ public class SlaPolicy {
     @Column(name = "effective_to")
     private Instant effectiveTo;
 
+    public SlaPolicy(String name, TicketPriority priority, int version,
+                      long responseTargetSeconds, long resolutionTargetSeconds, Instant effectiveFrom) {
+        this.name = name;
+        this.priority = priority;
+        this.version = version;
+        this.responseTargetSeconds = responseTargetSeconds;
+        this.resolutionTargetSeconds = resolutionTargetSeconds;
+        this.active = true;
+        this.effectiveFrom = effectiveFrom;
+    }
+
+    public void close(Instant at) {
+        this.active = false;
+        this.effectiveTo = at;
+    }
+
     public Duration responseTarget() { return Duration.ofSeconds(responseTargetSeconds); }
     public Duration resolutionTarget() { return Duration.ofSeconds(resolutionTargetSeconds); }
 }

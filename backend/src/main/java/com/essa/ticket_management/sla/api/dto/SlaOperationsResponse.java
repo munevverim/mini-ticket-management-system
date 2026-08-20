@@ -27,7 +27,7 @@ public record SlaOperationsResponse(
             TicketPriority priority,
             TicketStatus ticketStatus,
             String categoryName,
-            TicketUserResponse assignee,
+            List<TicketUserResponse> assignees,
             SlaPhase slaPhase,
             SlaOperationalState operationalState,
             Instant dueAt,
