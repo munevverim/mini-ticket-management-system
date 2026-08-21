@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api-client";
+import { getAccessToken } from "@/lib/access-token-store";
 import type { Comment, PageResponse, Subtask, SubtaskHistoryEvent, SubtaskStatus, Ticket, TicketCategory, TicketHistoryEvent, TicketPriority, TicketSla, TicketStatistics, User } from "./types";
 
 export function newIdempotencyKey() { return crypto.randomUUID(); }
@@ -53,7 +54,7 @@ export async function updateUserRole(userId: string, roleId: number) {
 }
 export function getCurrentUserId() {
   if (typeof window === "undefined") return undefined;
-  const token = sessionStorage.getItem("accessToken") ?? localStorage.getItem("accessToken");
+  const token = getAccessToken();
   try {
     return token ? String(JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub) : undefined;
   } catch {

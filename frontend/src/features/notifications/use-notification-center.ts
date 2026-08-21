@@ -3,11 +3,8 @@
 import { Client } from "@stomp/stompjs";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getAccessToken } from "@/lib/access-token-store";
 import { getNotifications, getUnreadNotificationCount, markNotificationRead } from "./notification-api";
-
-function accessToken() {
-  return sessionStorage.getItem("accessToken") ?? localStorage.getItem("accessToken") ?? "";
-}
 
 export function useNotificationCenter() {
   const queryClient = useQueryClient();
@@ -27,7 +24,7 @@ export function useNotificationCenter() {
       heartbeatIncoming: 10_000,
       heartbeatOutgoing: 10_000,
       beforeConnect: async () => {
-        client.connectHeaders = { Authorization: `Bearer ${accessToken()}` };
+        client.connectHeaders = { Authorization: `Bearer ${getAccessToken() ?? ""}` };
       },
       onConnect: () => {
         client.subscribe("/user/queue/notifications", () => {

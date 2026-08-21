@@ -89,6 +89,10 @@ security:
     access-token-expiration: 15m
     refresh-token-expiration: 14d
 
+  cookie:
+    secure: ${COOKIE_SECURE:false}
+    same-site: ${COOKIE_SAME_SITE:Lax}
+
 management:
   endpoints:
     web:

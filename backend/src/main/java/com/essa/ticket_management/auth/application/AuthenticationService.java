@@ -52,7 +52,7 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request, String clientIp) {
+    public AuthResult login(LoginRequest request, String clientIp) {
         String email = normalizeEmail(request.email());
         loginProtection.requireAllowed(email, clientIp);
         User user = userRepository.findByEmailIgnoreCase(email).orElse(null);
@@ -63,14 +63,14 @@ public class AuthenticationService {
             log.warn("Login rejected. reason=invalid_credentials");
             throw new InvalidCredentialsException();
         }
-        AuthResponse response = tokens(user, refreshTokenService.issue(user).value());
+        AuthResult result = tokens(user, refreshTokenService.issue(user).value());
         clearFailuresAfterCommit(email);
         log.info("User authenticated. userId={}, role={}", user.getId(), user.getRole().getName());
-        return response;
+        return result;
     }
 
     @Transactional
-    public AuthResponse refresh(String refreshToken) {
+    public AuthResult refresh(String refreshToken) {
         var rotated = refreshTokenService.rotate(refreshToken);
         log.debug("Access token refreshed. userId={}", rotated.user().getId());
         return tokens(rotated.user(), rotated.value());
@@ -83,8 +83,12 @@ public class AuthenticationService {
         } catch (IllegalArgumentException exception) {
             throw new AccessTokenInvalidException();
         }
-        // Returns only after the PostgreSQL transaction has committed.
-        logoutTransactionService.revokeRefreshToken(refreshToken, claims.userId());
+        // Missing cookie (e.g. a repeated logout click) still revokes the access token below;
+        // there is simply no refresh session left to revoke.
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            // Returns only after the PostgreSQL transaction has committed.
+            logoutTransactionService.revokeRefreshToken(refreshToken, claims.userId());
+        }
 
         // Redis is deliberately updated after the database commit. Its failure
         // must never restore an already revoked refresh token.
@@ -92,9 +96,9 @@ public class AuthenticationService {
         log.info("User logged out. userId={}", claims.userId());
     }
 
-    private AuthResponse tokens(User user, String refreshToken) {
+    private AuthResult tokens(User user, String refreshToken) {
         TokenService.AccessToken access = tokenService.issueAccessToken(user);
-        return new AuthResponse(access.value(), refreshToken, "Bearer", access.expiresInSeconds());
+        return new AuthResult(new AuthResponse(access.value(), "Bearer", access.expiresInSeconds()), refreshToken);
     }
 
     private String normalizeEmail(String email) { return email.trim().toLowerCase(Locale.ROOT); }

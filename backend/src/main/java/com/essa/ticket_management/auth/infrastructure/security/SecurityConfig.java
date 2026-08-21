@@ -15,7 +15,7 @@ import java.util.List;
 import com.essa.ticket_management.shared.config.CorsProperties;
 
 @Configuration
-@EnableConfigurationProperties({JwtConfig.class, CorsProperties.class})
+@EnableConfigurationProperties({JwtConfig.class, CorsProperties.class, CookieProperties.class})
 public class SecurityConfig {
     private final CorsProperties corsProperties;
 

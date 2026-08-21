@@ -1,40 +1,27 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { getAccessToken, setAccessToken } from "./access-token-store";
 
 type RetryableRequest = InternalAxiosRequestConfig & { _retry?: boolean };
-type RefreshResponse = { accessToken: string; refreshToken: string };
+type RefreshResponse = { accessToken: string };
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
 
 export const apiClient = axios.create({
   baseURL: apiBaseUrl,
+  withCredentials: true,
   headers: { "Content-Type": "application/json" },
 });
 
-function tokenStorage() {
-  if (sessionStorage.getItem("refreshToken")) return sessionStorage;
-  if (localStorage.getItem("refreshToken")) return localStorage;
-  return null;
-}
-
-function clearTokens() {
-  for (const storage of [sessionStorage, localStorage]) {
-    storage.removeItem("accessToken");
-    storage.removeItem("refreshToken");
-  }
-}
-
 let refreshInProgress: Promise<string> | null = null;
 
+// The refresh token itself is an HttpOnly cookie the browser attaches automatically
+// (withCredentials: true) - it is never visible to this code.
 async function refreshAccessToken() {
-  const storage = tokenStorage();
-  const refreshToken = storage?.getItem("refreshToken");
-  if (!storage || !refreshToken) throw new Error("Refresh token is unavailable");
-
-  const { data } = await axios.post<RefreshResponse>(`${apiBaseUrl}/auth/refresh`, { refreshToken }, {
+  const { data } = await axios.post<RefreshResponse>(`${apiBaseUrl}/auth/refresh`, {}, {
+    withCredentials: true,
     headers: { "Content-Type": "application/json" },
   });
-  storage.setItem("accessToken", data.accessToken);
-  storage.setItem("refreshToken", data.refreshToken);
+  setAccessToken(data.accessToken);
   return data.accessToken;
 }
 
@@ -55,7 +42,7 @@ apiClient.interceptors.response.use(
       request.headers.Authorization = `Bearer ${accessToken}`;
       return apiClient(request);
     } catch (refreshError) {
-      clearTokens();
+      setAccessToken(null);
       window.location.replace("/login");
       return Promise.reject(refreshError);
     }
@@ -64,7 +51,7 @@ apiClient.interceptors.response.use(
 
 apiClient.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    const token = sessionStorage.getItem("accessToken") ?? localStorage.getItem("accessToken");
+    const token = getAccessToken();
     const language = localStorage.getItem("language");
     if (token) config.headers.Authorization = `Bearer ${token}`;
     config.headers["Accept-Language"] = language === "en" ? "en" : "tr";
