@@ -34,6 +34,7 @@ public class TicketCommandService {
     private final SlaTrackingService slaTrackingService;
     private final TicketCatalogService catalogService;
     private final TicketHistoryService historyService;
+    private final TicketAssignmentHistoryService assignmentHistoryService;
     private final TicketAccessPolicy accessPolicy;
     private final SubtaskRepository subtasks;
 
@@ -55,6 +56,7 @@ public class TicketCommandService {
         if (!assignees.isEmpty()) {
             assignees.forEach(ticket::assign);
             historyService.record(ticket, actor, TicketHistoryEventType.ASSIGNED, null, names(assignees));
+            assignmentHistoryService.applyChanges(ticket, actor, Set.of(), assignees);
         }
         notificationService.ticketCreated(ticket,actor);
         assignees.forEach(assignee -> notificationService.ticketAssigned(ticket,actor,assignee));
@@ -66,27 +68,37 @@ public class TicketCommandService {
         return mapper.toResponse(ticket);
     }
     @Transactional
-    public TicketResponse update(Long id,UpdateTicketRequest request) {
-        Ticket ticket=find(id); User actor=currentUserProvider.get(); accessPolicy.requireUpdate(ticket,actor);
+    public TicketResponse update(Long id, UpdateTicketRequest request) {
+        Ticket ticket = find(id);
+        User actor = currentUserProvider.get();
+        accessPolicy.requireUpdate(ticket, actor);
         var selection = catalogService.requireActiveSelection(request.categoryId(), request.subcategoryId());
         String oldValue = ticket.getTitle() + " | " + ticket.getPriority() + " | " + ticket.getCategory().getName() + " / " + ticket.getSubcategory().getName();
-        ticket.update(request.title().trim(),request.description().trim(),request.priority(), selection.category(), selection.subcategory());
+        ticket.update(request.title().trim(), request.description().trim(), request.priority(), selection.category(), selection.subcategory());
         String newValue = ticket.getTitle() + " | " + ticket.getPriority() + " | " + ticket.getCategory().getName() + " / " + ticket.getSubcategory().getName();
         historyService.record(ticket, actor, TicketHistoryEventType.UPDATED, oldValue, newValue);
-        notificationService.ticketUpdated(ticket,actor);
+        notificationService.ticketUpdated(ticket, actor);
         log.info("Ticket updated. ticketId={}, actorId={}, priority={}", ticket.getId(), actor.getId(), ticket.getPriority());
         return mapper.toResponse(ticket);
     }
+
     @Transactional
     public void delete(Long id) {
-        Ticket ticket=find(id); User actor=currentUserProvider.get(); accessPolicy.requireDelete(ticket,actor); ticket.ensureEditable();
+        Ticket ticket = find(id);
+        User actor = currentUserProvider.get();
+        accessPolicy.requireDelete(ticket, actor);
+        ticket.ensureEditable();
         historyService.record(ticket, actor, TicketHistoryEventType.DELETED, ticket.getStatus().name(), null);
-        notificationService.ticketDeleted(ticket,actor); tickets.delete(ticket);
+        assignmentHistoryService.applyChanges(ticket, actor, new LinkedHashSet<>(ticket.getAssignees()), Set.of());
+        notificationService.ticketDeleted(ticket, actor);
+        tickets.delete(ticket);
         log.info("Ticket deleted. ticketId={}, actorId={}", ticket.getId(), actor.getId());
     }
+
     @Transactional
-    public TicketResponse assign(Long id,AssignTicketRequest request) {
-        Ticket ticket=findForUpdate(id); User actor=currentUserProvider.get();
+    public TicketResponse assign(Long id, AssignTicketRequest request) {
+        Ticket ticket = findForUpdate(id);
+        User actor = currentUserProvider.get();
         accessPolicy.requireAssign(id, actor);
         Set<User> previousAssignees = new LinkedHashSet<>(ticket.getAssignees());
         Set<User> newAssignees = new LinkedHashSet<>();
@@ -97,6 +109,7 @@ public class TicketCommandService {
         historyService.record(ticket, actor, TicketHistoryEventType.ASSIGNED,
                 previousAssignees.isEmpty() ? null : names(previousAssignees),
                 newAssignees.isEmpty() ? null : names(newAssignees));
+        assignmentHistoryService.applyChanges(ticket, actor, previousAssignees, newAssignees);
         Set<User> addedAssignees = new LinkedHashSet<>(newAssignees);
         addedAssignees.removeIf(previousAssignees::contains);
         addedAssignees.forEach(assignee -> notificationService.ticketAssigned(ticket,actor,assignee));
@@ -108,9 +121,12 @@ public class TicketCommandService {
     private String names(Set<User> users) {
         return users.stream().map(user -> user.getName() + " " + user.getSurname()).collect(Collectors.joining(", "));
     }
+
     @Transactional
-    public TicketResponse changeStatus(Long id,ChangeTicketStatusRequest request) {
-        Ticket ticket=findForUpdate(id); User actor=currentUserProvider.get(); accessPolicy.requireStatusChange(ticket,actor,request.status());
+    public TicketResponse changeStatus(Long id, ChangeTicketStatusRequest request) {
+        Ticket ticket = findForUpdate(id);
+        User actor = currentUserProvider.get();
+        accessPolicy.requireStatusChange(ticket, actor, request.status());
         if ((request.status() == TicketStatus.RESOLVED || request.status() == TicketStatus.CLOSED)
                 && subtasks.existsByTicketIdAndStatusIn(id,
                 java.util.Set.of(SubtaskStatus.TODO, SubtaskStatus.IN_PROGRESS))) {
@@ -138,6 +154,11 @@ public class TicketCommandService {
                 ticket.getId(), actor.getId(), reason.length());
         return mapper.toResponse(ticket);
     }
-    private Ticket find(Long id){return tickets.findDetailedById(id).orElseThrow(()->new TicketNotFoundException(id));}
-    private Ticket findForUpdate(Long id){return tickets.findDetailedByIdForUpdate(id).orElseThrow(()->new TicketNotFoundException(id));}
+    private Ticket find(Long id) {
+        return tickets.findDetailedById(id).orElseThrow(() -> new TicketNotFoundException(id));
+    }
+
+    private Ticket findForUpdate(Long id) {
+        return tickets.findDetailedByIdForUpdate(id).orElseThrow(() -> new TicketNotFoundException(id));
+    }
 }

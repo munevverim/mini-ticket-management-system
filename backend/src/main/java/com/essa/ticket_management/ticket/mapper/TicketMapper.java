@@ -13,13 +13,10 @@ public class TicketMapper {
                 ticket.getPriority(), new TicketCategoryResponse(ticket.getCategory().getId(), ticket.getCategory().getCode(),
                 ticket.getCategory().getName(), java.util.List.of()),
                 new TicketSubcategoryResponse(ticket.getSubcategory().getId(), ticket.getSubcategory().getCode(), ticket.getSubcategory().getName()),
-                toUser(ticket.getCreatedBy()),
+                TicketUserMapper.toUser(ticket.getCreatedBy()),
                 ticket.getAssignees().stream()
                         .sorted(Comparator.comparing(User::getName).thenComparing(User::getSurname))
-                        .map(this::toUser).toList(),
+                        .map(TicketUserMapper::toUser).toList(),
                 ticket.getCreatedAt(), ticket.getUpdatedAt());
-    }
-    private TicketUserResponse toUser(User user) {
-        return user == null ? null : new TicketUserResponse(user.getId(), user.getName(), user.getSurname(), user.getEmail());
     }
 }

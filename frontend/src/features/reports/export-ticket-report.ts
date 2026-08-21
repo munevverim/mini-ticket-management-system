@@ -1,5 +1,5 @@
 import type { Cell, Row, Worksheet } from "exceljs";
-import type { TicketReport } from "./report-api";
+import type { PerformanceReport, TicketReport, WorkloadReport } from "./report-api";
 
 const NAVY = "0B1F3A";
 const BLUE = "2563EB";
@@ -64,7 +64,7 @@ function percentBar(cell: Cell, percentage: number) {
   cell.numFmt = "0.0%";
 }
 
-export async function exportTicketReport(report: TicketReport, assigneeName?: string) {
+export async function exportFullReport(report: TicketReport, workloadReport: WorkloadReport, performanceReport: PerformanceReport, assigneeName?: string) {
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "TicketFlow";
@@ -117,12 +117,34 @@ export async function exportTicketReport(report: TicketReport, assigneeName?: st
   report.dailyTrend.forEach((item, index) => { const row = trend.getRow(5 + index); row.values = [item.date, item.created, item.closed, item.created - item.closed]; stripe(row, index); });
   trend.autoFilter = { from: "A4", to: `D${Math.max(4, report.dailyTrend.length + 4)}` };
 
-  const workload = workbook.addWorksheet("Ekip İş Yükü", { properties: { tabColor: { argb: AMBER } } });
-  workload.columns = [{ width: 28 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 18 }];
-  title(workload, "EKİP İŞ YÜKÜ", "Atanan ticket sayıları ve kapanma performansı", "G");
-  const workloadHeader = workload.getRow(4); workloadHeader.values = ["Kullanıcı", "Toplam", "Açık", "İşlemde", "Çözüldü", "Kapalı", "Kapanma Oranı"]; header(workloadHeader);
-  report.assigneeWorkload.forEach((item, index) => { const row = workload.getRow(5 + index); row.values = [item.name, item.total, item.open, item.inProgress, item.resolved, item.closed, 0]; percentBar(row.getCell(7), item.total ? item.closed * 100 / item.total : 0); stripe(row, index); });
-  workload.autoFilter = { from: "A4", to: `G${Math.max(4, report.assigneeWorkload.length + 4)}` };
+  const workload = workbook.addWorksheet("Kişi İş Yükü", { properties: { tabColor: { argb: AMBER } } });
+  workload.columns = [{ width: 28 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 16 }, { width: 16 }, { width: 16 }];
+  title(workload, "KİŞİ İŞ YÜKÜ", "Şu an üzerlerinde açık olan ticket'lar ve seçili dönemdeki atama hareketi", "I");
+  const workloadHeader = workload.getRow(4);
+  workloadHeader.values = ["Kullanıcı", "Şu An Toplam", "Açık", "İşlemde", "Çözüldü", "Kapalı", "Dönemde Atanan", "Dönemde Kapanan", "Ort. Elde Tutma (Saat)"];
+  header(workloadHeader);
+  workloadReport.workload.forEach((item, index) => {
+    const row = workload.getRow(5 + index);
+    row.values = [item.name, item.currentTotal, item.currentOpen, item.currentInProgress, item.currentResolved, item.currentClosed,
+      item.assignedInRange, item.closedInRange, item.avgAssignmentHours ?? "—"];
+    stripe(row, index);
+  });
+  workload.autoFilter = { from: "A4", to: `I${Math.max(4, workloadReport.workload.length + 4)}` };
+
+  const performance = workbook.addWorksheet("Kişi Performansı", { properties: { tabColor: { argb: GREEN } } });
+  performance.columns = [{ width: 28 }, { width: 16 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 18 }, { width: 14 }];
+  title(performance, "KİŞİ PERFORMANSI", "İlk yanıtı ve çözümü kimin verdiğine göre SLA performansı", "G");
+  const performanceHeader = performance.getRow(4);
+  performanceHeader.values = ["Kullanıcı", "Yanıt Verilen", "Ort. Yanıt Süresi (Saat)", "Yanıt SLA", "Çözülen", "Ort. Çözüm Süresi (Saat)", "Çözüm SLA"];
+  header(performanceHeader);
+  performanceReport.performance.forEach((item, index) => {
+    const row = performance.getRow(5 + index);
+    row.values = [item.name, item.responsesGiven, item.avgResponseHours ?? "—", 0, item.resolutionsGiven, item.avgResolutionHours ?? "—", 0];
+    percentBar(row.getCell(4), item.responseMetRate);
+    percentBar(row.getCell(7), item.resolutionMetRate);
+    stripe(row, index);
+  });
+  performance.autoFilter = { from: "A4", to: `G${Math.max(4, performanceReport.performance.length + 4)}` };
 
   const oldest = workbook.addWorksheet("Aksiyon Bekleyenler", { properties: { tabColor: { argb: RED } } });
   oldest.columns = [{ width: 12 }, { width: 42 }, { width: 16 }, { width: 16 }, { width: 25 }, { width: 16 }, { width: 14 }];

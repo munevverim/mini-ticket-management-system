@@ -11,6 +11,7 @@ import {
   markNotificationRead,
   notificationAppearance,
 } from "@/features/notifications/notification-api";
+import { getErrorMessage } from "@/lib/api-client";
 
 const PAGE_SIZE = 20;
 
@@ -51,7 +52,7 @@ export default function NotificationsPage() {
         {markAllRead.isPending ? "İşaretleniyor..." : "Tümünü okundu işaretle"}
       </button>
     </div>
-    {markAllRead.isError && <p className="mt-3 text-sm text-red-600">Bildirimler güncellenemedi. Lütfen tekrar deneyin.</p>}
+    {markAllRead.isError && <p className="mt-3 text-sm text-red-600">{getErrorMessage(markAllRead.error, "Bildirimler güncellenemedi. Lütfen tekrar deneyin.")}</p>}
     <section className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {notifications.isLoading ? <p className="p-8 text-center text-sm text-slate-400">Bildirimler yükleniyor...</p>
         : data?.content.length ? data.content.map(item => {

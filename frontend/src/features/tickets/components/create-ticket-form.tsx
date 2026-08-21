@@ -7,6 +7,7 @@ import { useCurrentUser } from "@/features/users/current-user";
 import { createTicket, getTicketCategories, getUsers, newIdempotencyKey } from "../ticket-api";
 import type { TicketPriority } from "../types";
 import { Field, inputClass, UserMultiSelect } from "./ticket-ui";
+import { getErrorMessage } from "@/lib/api-client";
 
 export function CreateTicketForm() {
   const router = useRouter();
@@ -51,7 +52,7 @@ export function CreateTicketForm() {
     </div>
     <div className="mt-5"><Field label="Konu" required><input required maxLength={200} value={form.title} onChange={event => set("title", event.target.value)} placeholder="Talebinizin konusunu yazın" className={inputClass} /></Field></div>
     <div className="mt-5"><Field label="Açıklama" required><textarea required maxLength={10000} value={form.description} onChange={event => set("description", event.target.value)} placeholder="Sorunu ayrıntılı biçimde açıklayın..." className={`${inputClass} min-h-40 resize-y py-3`} /><span className="mt-1 block text-right text-xs text-slate-400">{form.description.length}/10000</span></Field></div>
-    {mutation.isError && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">Talep oluşturulamadı. Alanları, kategori seçimini ve atama yetkinizi kontrol edin.</p>}
+    {mutation.isError && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{getErrorMessage(mutation.error, "Talep oluşturulamadı. Alanları, kategori seçimini ve atama yetkinizi kontrol edin.")}</p>}
     <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => router.back()} className="h-11 rounded-lg border border-slate-200 px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50">İptal</button><button disabled={mutation.isPending || !form.categoryId || !form.subcategoryId} className="h-11 rounded-lg bg-blue-600 px-7 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">{mutation.isPending ? "Kaydediliyor..." : "Kaydet"}</button></div>
   </form>;
 }

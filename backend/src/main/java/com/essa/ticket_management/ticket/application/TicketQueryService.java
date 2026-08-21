@@ -29,16 +29,8 @@ public class TicketQueryService {
     @Transactional(readOnly=true)
     public TicketStatisticsResponse getStatistics(TicketFilter filter) {
         Specification<Ticket> base = TicketSpecifications.from(filter);
-        Map<TicketStatus, Long> byStatus = new EnumMap<>(TicketStatus.class);
-        for (TicketStatus status : TicketStatus.values()) {
-            byStatus.put(status, tickets.count(base.and(
-                    (root, query, cb) -> cb.equal(root.get("status"), status))));
-        }
-        Map<TicketPriority, Long> priorityCounts = new EnumMap<>(TicketPriority.class);
-        for (TicketPriority priority : TicketPriority.values()) {
-            priorityCounts.put(priority, tickets.count(base.and(
-                    (root, query, cb) -> cb.equal(root.get("priority"), priority))));
-        }
+        Map<TicketStatus, Long> byStatus = countByEnum(base, TicketStatus.values(), "status");
+        Map<TicketPriority, Long> priorityCounts = countByEnum(base, TicketPriority.values(), "priority");
         long total = byStatus.values().stream().mapToLong(Long::longValue).sum();
 
         Map<TicketPriority, TicketStatisticsResponse.PriorityStatistics> byPriority =
@@ -48,5 +40,13 @@ public class TicketQueryService {
                         total == 0 ? 0.0 : Math.round(count * 1000.0 / total) / 10.0)));
         return new TicketStatisticsResponse(total,
                 Collections.unmodifiableMap(byStatus), Collections.unmodifiableMap(byPriority));
+    }
+
+    private <E extends Enum<E>> Map<E, Long> countByEnum(Specification<Ticket> base, E[] values, String field) {
+        Map<E, Long> counts = new EnumMap<>(values[0].getDeclaringClass());
+        for (E value : values) {
+            counts.put(value, tickets.count(base.and((root, query, cb) -> cb.equal(root.get(field), value))));
+        }
+        return counts;
     }
 }

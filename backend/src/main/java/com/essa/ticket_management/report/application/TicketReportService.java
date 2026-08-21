@@ -7,29 +7,24 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
 
 @Service
 @RequiredArgsConstructor
 public class TicketReportService {
-    private static final ZoneId REPORT_ZONE = ZoneId.of("Europe/Istanbul");
     private static final List<String> STATUSES = List.of("OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED");
     private static final List<String> PRIORITIES = List.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
     private final NamedParameterJdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
     public TicketReportResponse getReport(LocalDate requestedFrom, LocalDate requestedTo, UUID assigneeId) {
-        LocalDate to = requestedTo == null ? LocalDate.now(REPORT_ZONE) : requestedTo;
-        LocalDate from = requestedFrom == null ? to.minusDays(29) : requestedFrom;
-        if (from.isAfter(to) || from.plusYears(1).isBefore(to)) {
-            throw new InvalidReportDateRangeException();
-        }
+        ReportDateRange range = ReportDateRange.resolve(requestedFrom, requestedTo);
+        LocalDate from = range.from(), to = range.to();
 
         MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("from", Timestamp.from(from.atStartOfDay(REPORT_ZONE).toInstant()))
-                .addValue("to", Timestamp.from(to.plusDays(1).atStartOfDay(REPORT_ZONE).toInstant()))
+                .addValue("from", range.fromTimestamp())
+                .addValue("to", range.toTimestamp())
                 .addValue("assigneeId", assigneeId)
                 .addValue("filterAssignee", assigneeId != null);
 
@@ -112,21 +107,6 @@ public class TicketReportService {
                 GROUP BY bucket
                 """, params, (rs, rowNum) -> new TicketReportResponse.AgingBucket(rs.getString("bucket"), rs.getLong("count")));
 
-        List<TicketReportResponse.AssigneeWorkload> workload = jdbc.query("""
-                SELECT u.id, CONCAT(u.name,' ',u.surname) full_name, COUNT(t.id) total,
-                       COUNT(*) FILTER (WHERE t.status='OPEN') open_count,
-                       COUNT(*) FILTER (WHERE t.status='IN_PROGRESS') in_progress_count,
-                       COUNT(*) FILTER (WHERE t.status='RESOLVED') resolved_count,
-                       COUNT(*) FILTER (WHERE t.status='CLOSED') closed_count
-                FROM ticket_assignees ta JOIN tickets t ON t.id=ta.ticket_id JOIN users u ON u.id=ta.user_id
-                WHERE t.created_at>=:from AND t.created_at<:to
-                  AND (:filterAssignee=false OR EXISTS (SELECT 1 FROM ticket_assignees ta2 WHERE ta2.ticket_id=t.id AND ta2.user_id=:assigneeId))
-                GROUP BY u.id,u.name,u.surname ORDER BY total DESC LIMIT 10
-                """, params, (rs, rowNum) -> new TicketReportResponse.AssigneeWorkload(
-                rs.getObject("id", UUID.class), rs.getString("full_name"), rs.getLong("total"),
-                rs.getLong("open_count"), rs.getLong("in_progress_count"),
-                rs.getLong("resolved_count"), rs.getLong("closed_count")));
-
         List<TicketReportResponse.OldestTicket> oldest = jdbc.query("""
                 SELECT t.id,t.title,t.priority,t.status,
                        (SELECT string_agg(u.name || ' ' || u.surname, ', ')
@@ -142,7 +122,7 @@ public class TicketReportService {
                 rs.getLong("id"), rs.getString("title"), rs.getString("priority"), rs.getString("status"),
                 rs.getString("assignee_name"), rs.getTimestamp("created_at").toInstant(), rs.getLong("age_days")));
 
-        return new TicketReportResponse(from, to, summary, byStatus, byPriority, trend, aging, workload, oldest);
+        return new TicketReportResponse(from, to, summary, byStatus, byPriority, trend, aging, oldest);
     }
 
     private List<TicketReportResponse.Distribution> distributions(String column, List<String> keys, long total,

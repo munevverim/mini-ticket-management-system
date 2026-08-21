@@ -24,6 +24,7 @@ import {
 } from "./ticket-ui";
 import { SubtaskSection } from "./subtask-section";
 import type { Ticket, TicketUser } from "../types";
+import { getErrorMessage } from "@/lib/api-client";
 
 export function TicketDetail({ id }: { id: string }) {
   const queryClient = useQueryClient();
@@ -147,7 +148,7 @@ export function TicketDetail({ id }: { id: string }) {
               {reopen.isPending ? "Yeniden açılıyor..." : "Yeniden aç"}
             </button>
           </div>
-          {reopen.isError && <p className="mt-3 text-sm text-red-600">Ticket yeniden açılamadı. Yetkinizi ve ticket durumunu kontrol edin.</p>}
+          {reopen.isError && <p className="mt-3 text-sm text-red-600">{getErrorMessage(reopen.error, "Ticket yeniden açılamadı. Yetkinizi ve ticket durumunu kontrol edin.")}</p>}
         </section>
       )}
 
@@ -269,7 +270,7 @@ export function TicketDetail({ id }: { id: string }) {
                   </button>
                 </div>
                 {addComment.isError && (
-                  <p className="mt-3 text-sm text-red-600">Yorum eklenemedi. Yetkinizi ve ticket durumunu kontrol edin.</p>
+                  <p className="mt-3 text-sm text-red-600">{getErrorMessage(addComment.error, "Yorum eklenemedi. Yetkinizi ve ticket durumunu kontrol edin.")}</p>
                 )}
               </form>
             )}

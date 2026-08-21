@@ -38,6 +38,11 @@ public class SlaPolicyAdminService {
         Optional<SlaPolicy> current = policies.findActiveForUpdate(priority);
         int nextVersion = current.map(p -> p.getVersion() + 1).orElse(1);
         current.ifPresent(p -> p.close(now));
+        // Flush the close() update before inserting the new active row: SlaPolicy uses
+        // GenerationType.IDENTITY, so save() below inserts immediately, while the close()
+        // update is otherwise deferred to flush time. Without this, both rows are briefly
+        // active=true and violate uk_sla_policy_active_priority.
+        policies.flush();
         SlaPolicy created = policies.save(new SlaPolicy(request.name(), priority, nextVersion,
                 request.responseTargetSeconds(), request.resolutionTargetSeconds(), now));
         return toResponse(created);

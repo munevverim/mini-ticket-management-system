@@ -11,6 +11,7 @@ import { changeTicketStatus, getSubtasks, getTicket } from "../ticket-api";
 import type { TicketStatus } from "../types";
 import { useCurrentUser } from "@/features/users/current-user";
 import { StatusBadge } from "./ticket-ui";
+import { getErrorMessage } from "@/lib/api-client";
 const next: Partial<Record<TicketStatus, TicketStatus>> = {
   OPEN: "IN_PROGRESS",
   IN_PROGRESS: "RESOLVED",
@@ -131,8 +132,7 @@ export function TicketStatusTransition({ id }: { id: string }) {
       )}
       {mutation.isError && (
         <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          Durum değiştirilemedi. Yetkiyi, mevcut durumu ve atanan kullanıcıyı
-          kontrol edin.
+          {getErrorMessage(mutation.error, "Durum değiştirilemedi. Yetkiyi, mevcut durumu ve atanan kullanıcıyı kontrol edin.")}
         </p>
       )}
     </section>

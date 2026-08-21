@@ -7,6 +7,7 @@ import { getUsers, updateUserRole } from "@/features/tickets/ticket-api";
 import { EmptyState } from "@/features/tickets/components/ticket-ui";
 import type { User, UserRole } from "@/features/tickets/types";
 import { roleLabels, useCurrentUser } from "./current-user";
+import { getErrorMessage } from "@/lib/api-client";
 
 const roles: UserRole[] = ["USER", "MANAGER", "ADMIN"];
 
@@ -43,7 +44,7 @@ function UserCard({ user, canManage, isCurrentUser }: { user: User; canManage: b
       </div>
       {isCurrentUser && <p className="mt-2 text-xs text-amber-700">Kendi rolünüzü değiştiremezsiniz.</p>}
       {mutation.isSuccess && <p className="mt-2 text-xs text-emerald-600">Rol başarıyla güncellendi.</p>}
-      {mutation.isError && <p className="mt-2 text-xs text-red-600">Rol güncellenemedi. Yetkinizi ve bağlantınızı kontrol edin.</p>}
+      {mutation.isError && <p className="mt-2 text-xs text-red-600">{getErrorMessage(mutation.error, "Rol güncellenemedi. Yetkinizi ve bağlantınızı kontrol edin.")}</p>}
     </div>}
   </article>;
 }

@@ -2,14 +2,11 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AxiosError } from "axios";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, getErrorMessage } from "@/lib/api-client";
 import { PasswordRequirements, isStrongPassword } from "@/features/auth/password-policy";
 import { inputClass } from "@/features/tickets/components/ticket-ui";
 import { initials, roleLabels, useCurrentUser } from "./current-user";
 import type { User } from "@/features/tickets/types";
-
-type ApiError = { message?: string };
 
 export function ProfileContent() {
   const { data } = useCurrentUser();
@@ -43,9 +40,6 @@ function ProfileForm({ user }: { user: User }) {
 
   const passwordsMatch = newPassword === confirmPassword;
   const canChangePassword = Boolean(currentPassword) && isStrongPassword(newPassword) && passwordsMatch;
-  const passwordError = passwordMutation.error instanceof AxiosError
-    ? (passwordMutation.error.response?.data as ApiError | undefined)?.message
-    : undefined;
 
   return <div className="mt-5 space-y-5">
     <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -64,7 +58,7 @@ function ProfileForm({ user }: { user: User }) {
         <div className="flex items-center gap-3 sm:col-span-2">
           <button disabled={profileMutation.isPending || !name.trim() || !surname.trim()} className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white disabled:opacity-50">{profileMutation.isPending ? "Kaydediliyor..." : "Profili Güncelle"}</button>
           {profileMutation.isSuccess && <span className="text-sm text-emerald-600">Profil güncellendi.</span>}
-          {profileMutation.isError && <span className="text-sm text-red-600">Profil güncellenemedi.</span>}
+          {profileMutation.isError && <span className="text-sm text-red-600">{getErrorMessage(profileMutation.error, "Profil güncellenemedi.")}</span>}
         </div>
       </form>
     </section>
@@ -81,7 +75,7 @@ function ProfileForm({ user }: { user: User }) {
         <div className="flex items-center gap-3">
           <button disabled={passwordMutation.isPending || !canChangePassword} className="rounded-lg bg-[#061a31] px-6 py-3 font-semibold text-white disabled:opacity-50">{passwordMutation.isPending ? "Değiştiriliyor..." : "Şifreyi Değiştir"}</button>
           {passwordMutation.isSuccess && <span className="text-sm text-emerald-600">Şifreniz değiştirildi.</span>}
-          {passwordMutation.isError && <span className="text-sm text-red-600">{passwordError ?? "Şifre değiştirilemedi."}</span>}
+          {passwordMutation.isError && <span className="text-sm text-red-600">{getErrorMessage(passwordMutation.error, "Şifre değiştirilemedi.")}</span>}
         </div>
       </form>
     </section>

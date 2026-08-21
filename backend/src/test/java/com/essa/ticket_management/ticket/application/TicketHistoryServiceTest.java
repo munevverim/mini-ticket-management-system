@@ -5,6 +5,7 @@ import com.essa.ticket_management.ticket.domain.TicketHistory;
 import com.essa.ticket_management.ticket.domain.TicketHistoryEventType;
 import com.essa.ticket_management.ticket.infrastructure.persistence.TicketHistoryRepository;
 import com.essa.ticket_management.user.domain.User;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.when;
 class TicketHistoryServiceTest {
     @Mock TicketHistoryRepository history;
     @Mock Clock clock;
+    @Mock EntityManager entityManager;
     @InjectMocks TicketHistoryService service;
 
     @Test

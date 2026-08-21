@@ -16,10 +16,37 @@ export type TicketReport = {
   byPriority: ReportDistribution[];
   dailyTrend: { date: string; created: number; closed: number }[];
   aging: { key: string; count: number }[];
-  assigneeWorkload: { userId: string; name: string; total: number; open: number; inProgress: number; resolved: number; closed: number }[];
   oldestOpenTickets: { id: number; title: string; priority: string; status: string; assigneeName: string | null; createdAt: string; ageDays: number }[];
 };
 
 export async function getTicketReport(params: { from: string; to: string; assigneeId?: string }) {
   return (await apiClient.get<TicketReport>("/reports/tickets", { params })).data;
+}
+
+export type WorkloadReport = {
+  from: string;
+  to: string;
+  workload: {
+    userId: string; name: string;
+    currentTotal: number; currentOpen: number; currentInProgress: number; currentResolved: number; currentClosed: number;
+    assignedInRange: number; closedInRange: number; avgAssignmentHours: number | null;
+  }[];
+};
+
+export async function getWorkloadReport(params: { from: string; to: string }) {
+  return (await apiClient.get<WorkloadReport>("/reports/workload", { params })).data;
+}
+
+export type PerformanceReport = {
+  from: string;
+  to: string;
+  performance: {
+    userId: string; name: string;
+    responsesGiven: number; avgResponseHours: number | null; responseMet: number; responseMetRate: number;
+    resolutionsGiven: number; avgResolutionHours: number | null; resolutionMet: number; resolutionMetRate: number;
+  }[];
+};
+
+export async function getPerformanceReport(params: { from: string; to: string }) {
+  return (await apiClient.get<PerformanceReport>("/reports/performance", { params })).data;
 }

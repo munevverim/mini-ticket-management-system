@@ -7,6 +7,7 @@ import { getTicket, getTicketCategories, updateTicket } from "../ticket-api";
 import type { TicketPriority } from "../types";
 import { EmptyState, inputClass } from "./ticket-ui";
 import { useCurrentUser } from "@/features/users/current-user";
+import { getErrorMessage } from "@/lib/api-client";
 
 export function TicketEditForm({ id }: { id: string }) {
   const router = useRouter();
@@ -56,7 +57,7 @@ export function TicketEditForm({ id }: { id: string }) {
       </div>
       <label className="block text-sm font-semibold">Öncelik<select value={priority} onChange={event => setPriority(event.target.value as TicketPriority)} className={`${inputClass} mt-2`}><option value="LOW">Düşük</option><option value="MEDIUM">Orta</option><option value="HIGH">Yüksek</option><option value="CRITICAL">Kritik</option></select></label>
     </div>
-    {mutation.isError && <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">Talep güncellenemedi.</p>}
+    {mutation.isError && <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">{getErrorMessage(mutation.error, "Talep güncellenemedi.")}</p>}
     <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => router.back()} className="rounded-lg border border-slate-200 px-5 py-3 text-sm font-semibold">İptal</button><button disabled={mutation.isPending || !title.trim() || !description.trim() || !categoryId || !subcategoryId} className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{mutation.isPending ? "Kaydediliyor..." : "Değişiklikleri Kaydet"}</button></div>
   </form>;
 }

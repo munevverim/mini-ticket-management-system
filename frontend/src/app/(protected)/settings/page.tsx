@@ -10,6 +10,7 @@ import {
   type Notification,
 } from "@/features/notifications/notification-api";
 import { usePreferences } from "@/providers/preferences-provider";
+import { getErrorMessage } from "@/lib/api-client";
 
 type NotificationType = Notification["type"];
 
@@ -115,7 +116,7 @@ export default function SettingsPage() {
             </label>)}
           </div>}
 
-      {savePreferences.isError && <p className="mt-4 text-sm text-red-600">{language === "tr" ? "Tercihler kaydedilemedi. Lütfen tekrar deneyin." : "Preferences could not be saved. Please try again."}</p>}
+      {savePreferences.isError && <p className="mt-4 text-sm text-red-600">{getErrorMessage(savePreferences.error, language === "tr" ? "Tercihler kaydedilemedi. Lütfen tekrar deneyin." : "Preferences could not be saved. Please try again.")}</p>}
       {savePreferences.isSuccess && <p className="mt-4 text-sm text-emerald-700">{language === "tr" ? "Bildirim tercihleri kaydedildi." : "Notification preferences saved."}</p>}
       <div className="mt-6 flex justify-end">
         <button

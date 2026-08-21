@@ -3,15 +3,15 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock3, Plus, Ticket } from "lucide-react";
-import { useState } from "react";
 import { getStatistics, getTickets } from "@/features/tickets/ticket-api";
 import { EmptyState, PriorityBadge, StatusBadge } from "@/features/tickets/components/ticket-ui";
+import { usePagination } from "@/lib/use-pagination";
 import { StatCard } from "./stat-card";
 
 const PAGE_SIZE = 10;
 
 export function DashboardContent() {
-  const [page, setPage] = useState(0);
+  const { page, nextPage, prevPage } = usePagination(PAGE_SIZE);
   const stats = useQuery({
     queryKey: ["ticket-statistics"],
     queryFn: getStatistics,
@@ -91,7 +91,7 @@ export function DashboardContent() {
               <button
                 type="button"
                 disabled={tickets.data.first || tickets.isFetching}
-                onClick={() => setPage((current) => Math.max(0, current - 1))}
+                onClick={prevPage}
                 className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft size={17} /> Önceki
@@ -99,7 +99,7 @@ export function DashboardContent() {
               <button
                 type="button"
                 disabled={tickets.data.last || tickets.isFetching}
-                onClick={() => setPage((current) => current + 1)}
+                onClick={nextPage}
                 className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Sonraki <ChevronRight size={17} />

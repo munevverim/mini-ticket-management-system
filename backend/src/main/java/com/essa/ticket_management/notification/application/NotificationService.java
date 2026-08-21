@@ -12,6 +12,7 @@ import com.essa.ticket_management.ticket.domain.Ticket;
 import com.essa.ticket_management.ticket.domain.Subtask;
 import com.essa.ticket_management.user.domain.*;
 import com.essa.ticket_management.user.infrastructure.persistence.UserRepository;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +34,7 @@ public class NotificationService {
     private final UserRepository users;
     private final NotificationPreferenceService preferenceService;
     private final NotificationTemplateRegistry templates;
+    private final EntityManager entityManager;
 
     public void ticketCreated(Ticket ticket, User actor) {
         NotificationTemplateContext context = NotificationTemplateContext.ticket(ticket, actor);
@@ -130,6 +132,9 @@ public class NotificationService {
         NotificationMessage event = new NotificationMessage(recipient.getId(), toResponse(n));
         OutboxEvent outboxEvent = outbox.save(new OutboxEvent("NOTIFICATION", n.getId(), type.name(), objectMapper.writeValueAsString(event)));
         log.debug("Notification and outbox event persisted. notificationId={}, eventId={}, type={}, ticketId={}, recipientId={}, actorId={}", n.getId(), outboxEvent.getId(), type, ticket.getId(), recipient.getId(), actor == null ? null : actor.getId());
+        // See TicketHistoryService.record() for why: keeping this managed would let a same-transaction
+        // ticket deletion later trip Hibernate's checkForTransientReferences on n.ticket.
+        entityManager.detach(n);
     }
 
     @Transactional(readOnly = true)

@@ -8,6 +8,7 @@ import { useCurrentUser } from "@/features/users/current-user";
 import { getTicketCategories, getUsers } from "@/features/tickets/ticket-api";
 import { EmptyState, inputClass, PriorityBadge, StatusBadge } from "@/features/tickets/components/ticket-ui";
 import type { TicketPriority, TicketStatus } from "@/features/tickets/types";
+import { usePagination } from "@/lib/use-pagination";
 import { getSlaOperations, type SlaOperationalState, type SlaPhase } from "./sla-api";
 
 const tabs: Array<{ value: SlaOperationalState | ""; label: string }> = [
@@ -27,8 +28,7 @@ export function SlaOperationsContent() {
   const [ticketStatus, setTicketStatus] = useState<TicketStatus | "">("");
   const [assigneeId, setAssigneeId] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(20);
+  const { page, size, resetPage, nextPage, prevPage, changeSize } = usePagination(20);
   const allowed = currentUser?.role === "ADMIN" || currentUser?.role === "MANAGER";
   const users = useQuery({ queryKey: ["users"], queryFn: getUsers, enabled: allowed });
   const categories = useQuery({ queryKey: ["ticket-categories"], queryFn: getTicketCategories, enabled: allowed });
@@ -48,7 +48,6 @@ export function SlaOperationsContent() {
 
   if (userLoading) return <EmptyState>Yetki kontrol ediliyor...</EmptyState>;
   if (!allowed) return <EmptyState>Bu sayfayı yalnızca Manager ve Admin kullanıcıları görüntüleyebilir.</EmptyState>;
-  const resetPage = () => setPage(0);
 
   return <>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -85,7 +84,7 @@ export function SlaOperationsContent() {
               <td><SlaStateBadge state={item.operationalState} seconds={item.remainingSeconds}/></td>
             </tr>)}</tbody>
           </table>}
-        {query.data && query.data.totalElements > 0 && <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3 text-sm text-slate-500"><span>Toplam <b>{query.data.totalElements}</b> kayıt</span><select value={size} onChange={event => { setSize(Number(event.target.value)); resetPage(); }} className="rounded-lg border border-slate-200 px-2 py-1.5"><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></select></div><div className="flex items-center gap-2"><button aria-label="Önceki sayfa" disabled={query.data.first || query.isFetching} onClick={() => setPage(value => Math.max(0,value-1))} className="grid size-9 place-items-center rounded-lg border border-slate-200 disabled:opacity-40"><ChevronLeft size={17}/></button><span className="text-sm text-slate-500">{page + 1} / {Math.max(1,query.data.totalPages)}</span><button aria-label="Sonraki sayfa" disabled={query.data.last || query.isFetching} onClick={() => setPage(value => value+1)} className="grid size-9 place-items-center rounded-lg border border-slate-200 disabled:opacity-40"><ChevronRight size={17}/></button></div></div>}
+        {query.data && query.data.totalElements > 0 && <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3 text-sm text-slate-500"><span>Toplam <b>{query.data.totalElements}</b> kayıt</span><select value={size} onChange={event => changeSize(Number(event.target.value))} className="rounded-lg border border-slate-200 px-2 py-1.5"><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></select></div><div className="flex items-center gap-2"><button aria-label="Önceki sayfa" disabled={query.data.first || query.isFetching} onClick={prevPage} className="grid size-9 place-items-center rounded-lg border border-slate-200 disabled:opacity-40"><ChevronLeft size={17}/></button><span className="text-sm text-slate-500">{page + 1} / {Math.max(1,query.data.totalPages)}</span><button aria-label="Sonraki sayfa" disabled={query.data.last || query.isFetching} onClick={nextPage} className="grid size-9 place-items-center rounded-lg border border-slate-200 disabled:opacity-40"><ChevronRight size={17}/></button></div></div>}
       </div>
     </section>
   </>;

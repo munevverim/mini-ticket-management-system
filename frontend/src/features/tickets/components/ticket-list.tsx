@@ -1,9 +1,11 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Eye,
+  Info,
   Pencil,
   Search,
   Ticket as TicketIcon,
@@ -24,14 +26,15 @@ import {
   StatusBadge,
 } from "./ticket-ui";
 import { useCurrentUser } from "@/features/users/current-user";
+import { getErrorMessage } from "@/lib/api-client";
+import { usePagination } from "@/lib/use-pagination";
 export function TicketList({
   mode = "all",
 }: {
   mode?: "all" | "created" | "assigned";
 }) {
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
+  const { page, size, setPage, resetPage, nextPage, prevPage, changeSize } = usePagination(10);
   const qc = useQueryClient();
   const { data: currentUser } = useCurrentUser();
   const loader =
@@ -45,18 +48,15 @@ export function TicketList({
     queryFn: () => loader({ search: search || undefined, page, size }),
     placeholderData: (previousData) => previousData,
   });
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [closedNoticeId, setClosedNoticeId] = useState<number | null>(null);
   const remove = useMutation({
     mutationFn: deleteTicket,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tickets"] }),
+    onSettled: () => setConfirmDeleteId(null),
   });
-  const askDelete = (id: number) => {
-    if (
-      window.confirm(
-        "Bu talebi kalıcı olarak silmek istediğinize emin misiniz?",
-      )
-    )
-      remove.mutate(id);
-  };
+  const confirmDeleteTicket = query.data?.content.find((t) => t.id === confirmDeleteId);
+  const closedNoticeTicket = query.data?.content.find((t) => t.id === closedNoticeId);
   return (
     <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="relative max-w-sm">
@@ -65,7 +65,7 @@ export function TicketList({
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
-            setPage(0);
+            resetPage();
           }}
           placeholder="Talep ara..."
           className={`${inputClass} pl-10`}
@@ -73,7 +73,7 @@ export function TicketList({
       </div>
       {remove.isError && (
         <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          Talep silinemedi. Yetkinizi ve talebin durumunu kontrol edin.
+          {getErrorMessage(remove.error, "Talep silinemedi. Yetkinizi ve talebin durumunu kontrol edin.")}
         </p>
       )}
       <div className="mt-5 overflow-x-auto">
@@ -171,8 +171,8 @@ export function TicketList({
                           <button
                             title={closed ? "Kapalı talep silinemez" : "Sil"}
                             aria-label="Talebi sil"
-                            disabled={closed || remove.isPending}
-                            onClick={() => askDelete(ticket.id)}
+                            disabled={remove.isPending}
+                            onClick={() => closed ? setClosedNoticeId(ticket.id) : setConfirmDeleteId(ticket.id)}
                             className="rounded-lg p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-300"
                           >
                             <Trash2 size={18} />
@@ -197,10 +197,7 @@ export function TicketList({
               Sayfa başına
               <select
                 value={size}
-                onChange={(event) => {
-                  setSize(Number(event.target.value));
-                  setPage(0);
-                }}
+                onChange={(event) => changeSize(Number(event.target.value))}
                 className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
               >
                 <option value={10}>10</option>
@@ -214,7 +211,7 @@ export function TicketList({
               type="button"
               aria-label="Önceki sayfa"
               disabled={query.data.first || query.isFetching}
-              onClick={() => setPage((current) => Math.max(0, current - 1))}
+              onClick={prevPage}
               className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft size={17} />
@@ -234,13 +231,39 @@ export function TicketList({
               type="button"
               aria-label="Sonraki sayfa"
               disabled={query.data.last || query.isFetching}
-              onClick={() => setPage((current) => current + 1)}
+              onClick={nextPage}
               className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronRight size={17} />
             </button>
           </nav>
         </div>
+      )}
+      {confirmDeleteId !== null && (
+        <ConfirmDialog
+          title="Talebi sil"
+          message={
+            confirmDeleteTicket
+              ? `"TAL-${confirmDeleteTicket.id} · ${confirmDeleteTicket.title}" talebini kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`
+              : "Bu talebi kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
+          }
+          confirmLabel="Sil"
+          pending={remove.isPending}
+          onConfirm={() => remove.mutate(confirmDeleteId)}
+          onCancel={() => setConfirmDeleteId(null)}
+        />
+      )}
+      {closedNoticeId !== null && (
+        <InfoDialog
+          title="Kapalı talep silinemez"
+          message={
+            closedNoticeTicket
+              ? `"TAL-${closedNoticeTicket.id} · ${closedNoticeTicket.title}" kapalı olduğu için silinemez. Silmek için önce talebi yeniden açmanız gerekir.`
+              : "Kapalı talepler silinemez. Silmek için önce talebi yeniden açmanız gerekir."
+          }
+          ticketId={closedNoticeId}
+          onDismiss={() => setClosedNoticeId(null)}
+        />
       )}
     </section>
   );
@@ -250,4 +273,108 @@ function pageNumbers(currentPage: number, totalPages: number) {
   const start = Math.max(0, Math.min(currentPage - 2, totalPages - 5));
   const end = Math.min(totalPages, start + 5);
   return Array.from({ length: Math.max(0, end - start) }, (_, index) => start + index);
+}
+
+function ConfirmDialog({ title, message, confirmLabel, pending, onConfirm, onCancel }: {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div
+      role="presentation"
+      onClick={onCancel}
+      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4"
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby="confirm-dialog-message"
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl"
+      >
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-red-50 text-red-600">
+            <AlertTriangle size={20} />
+          </span>
+          <div>
+            <h2 id="confirm-dialog-title" className="font-bold text-slate-900">{title}</h2>
+            <p id="confirm-dialog-message" className="mt-1 text-sm text-slate-500">{message}</p>
+          </div>
+        </div>
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={onCancel}
+            className="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Vazgeç
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={onConfirm}
+            className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {pending ? "Siliniyor..." : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InfoDialog({ title, message, ticketId, onDismiss }: {
+  title: string;
+  message: string;
+  ticketId: number;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="presentation"
+      onClick={onDismiss}
+      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4"
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="info-dialog-title"
+        aria-describedby="info-dialog-message"
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl"
+      >
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-50 text-amber-600">
+            <Info size={20} />
+          </span>
+          <div>
+            <h2 id="info-dialog-title" className="font-bold text-slate-900">{title}</h2>
+            <p id="info-dialog-message" className="mt-1 text-sm text-slate-500">{message}</p>
+          </div>
+        </div>
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+          >
+            Tamam
+          </button>
+          <Link
+            href={`/tickets/${ticketId}`}
+            onClick={onDismiss}
+            className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            Talebi görüntüle
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
 }

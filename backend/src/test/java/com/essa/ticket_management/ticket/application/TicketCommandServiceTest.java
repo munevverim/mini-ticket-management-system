@@ -25,6 +25,7 @@ class TicketCommandServiceTest {
     @Mock TicketMapper mapper; @Mock com.essa.ticket_management.notification.application.NotificationService notificationService;
     @Mock SlaTrackingService slaTrackingService; @Mock TicketCatalogService catalogService;
     @Mock TicketHistoryService historyService; @Spy TicketAccessPolicy accessPolicy=new TicketAccessPolicy();
+    @Mock TicketAssignmentHistoryService assignmentHistoryService;
     @Mock SubtaskRepository subtasks;
     @InjectMocks TicketCommandService service;
     @Test void managerCanCreateAndAssignTicketAtomically(){

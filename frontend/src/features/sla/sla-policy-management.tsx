@@ -5,6 +5,7 @@ import { Settings2 } from "lucide-react";
 import { useState } from "react";
 import { useCurrentUser } from "@/features/users/current-user";
 import { EmptyState, inputClass, PriorityBadge } from "@/features/tickets/components/ticket-ui";
+import { getErrorMessage } from "@/lib/api-client";
 import { getSlaPolicies, updateSlaPolicy, type SlaPolicy, type UpdateSlaPolicyPayload } from "./sla-api";
 
 type FormState = { name: string; responseMinutes: number; resolutionMinutes: number };
@@ -78,6 +79,6 @@ function PolicyRow({ policy }: { policy: SlaPolicy }) {
       >{update.isPending ? "Kaydediliyor..." : "Kaydet"}</button>
     </div>
     {invalid && <p className="mt-2 text-sm text-red-600">İlk yanıt süresi, çözüm süresinden kısa olmalıdır.</p>}
-    {update.isError && <p className="mt-2 text-sm text-red-600">Politika güncellenemedi.</p>}
+    {update.isError && <p className="mt-2 text-sm text-red-600">{getErrorMessage(update.error, "Politika güncellenemedi.")}</p>}
   </div>;
 }

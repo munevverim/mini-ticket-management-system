@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import type { SubtaskHistoryEvent, SubtaskStatus, Ticket, User } from "../types";
 import { assignSubtask, changeSubtaskStatus, createSubtask, deleteSubtask, getSubtaskHistory, getSubtasks, newIdempotencyKey, unassignSubtask, updateSubtask } from "../ticket-api";
 import { inputClass } from "./ticket-ui";
+import { getErrorMessage } from "@/lib/api-client";
 
 const statusLabels: Record<SubtaskStatus, string> = {
   TODO: "Yapılacak",
@@ -139,7 +140,7 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
           </div>
           <textarea value={description} onChange={event => { createIdempotencyKey.current = newIdempotencyKey(); setDescription(event.target.value); }} maxLength={1000} placeholder="Açıklama (isteğe bağlı)" className={`${inputClass} mt-3 min-h-20 py-3`} />
           <button disabled={!title.trim() || create.isPending} className="mt-3 flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Plus size={16} />{create.isPending ? "Ekleniyor..." : "Alt görev ekle"}</button>
-          {create.isError && <p className="mt-2 text-sm text-red-600">Alt görev eklenemedi.</p>}
+          {create.isError && <p className="mt-2 text-sm text-red-600">{getErrorMessage(create.error, "Alt görev eklenemedi.")}</p>}
         </form>
       )}
     </section>
