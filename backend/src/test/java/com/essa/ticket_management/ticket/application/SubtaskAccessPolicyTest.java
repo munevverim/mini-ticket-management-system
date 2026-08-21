@@ -1,5 +1,6 @@
 package com.essa.ticket_management.ticket.application;
 
+import com.essa.ticket_management.TestRoles;
 import com.essa.ticket_management.ticket.application.exception.SubtaskOperationForbiddenException;
 import com.essa.ticket_management.ticket.domain.Ticket;
 import com.essa.ticket_management.user.domain.Role;
@@ -19,8 +20,8 @@ class SubtaskAccessPolicyTest {
     @Test
     void managementAndTicketAssigneeMayCreateSubtask() {
         Ticket ticket = mock(Ticket.class);
-        User assignee = user(Role.USER, UUID.randomUUID());
-        User manager = user(Role.MANAGER, UUID.randomUUID());
+        User assignee = user(TestRoles.user(), UUID.randomUUID());
+        User manager = user(TestRoles.manager(), UUID.randomUUID());
         when(ticket.isAssignedTo(assignee)).thenReturn(true);
 
         assertDoesNotThrow(() -> policy.requireCreate(ticket, assignee));
@@ -31,7 +32,7 @@ class SubtaskAccessPolicyTest {
     void unrelatedUserCannotCreateSubtask() {
         Ticket ticket = mock(Ticket.class);
         when(ticket.getId()).thenReturn(42L);
-        User unrelated = user(Role.USER, UUID.randomUUID());
+        User unrelated = user(TestRoles.user(), UUID.randomUUID());
 
         assertThrows(SubtaskOperationForbiddenException.class,
                 () -> policy.requireCreate(ticket, unrelated));
@@ -39,9 +40,9 @@ class SubtaskAccessPolicyTest {
 
     @Test
     void onlyManagementMaySelectAnAssignee() {
-        assertDoesNotThrow(() -> policy.requireAssign(42L, user(Role.ADMIN, UUID.randomUUID())));
+        assertDoesNotThrow(() -> policy.requireAssign(42L, user(TestRoles.admin(), UUID.randomUUID())));
         assertThrows(SubtaskOperationForbiddenException.class,
-                () -> policy.requireAssign(42L, user(Role.USER, UUID.randomUUID())));
+                () -> policy.requireAssign(42L, user(TestRoles.user(), UUID.randomUUID())));
     }
 
     private User user(Role role, UUID id) {

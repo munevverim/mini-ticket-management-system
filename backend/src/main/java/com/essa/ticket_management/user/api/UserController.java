@@ -1,6 +1,7 @@
 package com.essa.ticket_management.user.api;
 
 import com.essa.ticket_management.shared.api.PageResponse;
+import com.essa.ticket_management.user.api.dto.CurrentUserResponse;
 import com.essa.ticket_management.user.api.dto.UserResponse;
 import com.essa.ticket_management.user.application.UserQueryService;
 import com.essa.ticket_management.user.application.UserCommandService;
@@ -26,12 +27,12 @@ public class UserController {
     private final UserCommandService userCommandService;
 
     @GetMapping("/me")
-    public UserResponse getCurrentUser() {
+    public CurrentUserResponse getCurrentUser() {
         return userQueryService.getCurrentUser(currentUserProvider.get());
     }
 
     @PatchMapping("/me")
-    public UserResponse updateCurrentUser(@Valid @RequestBody UpdateProfileRequest request) { return userCommandService.updateProfile(currentUserProvider.get(),request); }
+    public CurrentUserResponse updateCurrentUser(@Valid @RequestBody UpdateProfileRequest request) { return userCommandService.updateProfile(currentUserProvider.get(),request); }
 
     @PatchMapping("/me/password")
     public void changeCurrentUserPassword(@Valid @RequestBody ChangePasswordRequest request) {

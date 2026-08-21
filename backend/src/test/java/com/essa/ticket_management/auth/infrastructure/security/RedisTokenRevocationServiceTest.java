@@ -26,7 +26,7 @@ class RedisTokenRevocationServiceTest {
     @Test
     void storesTokenIdWithRemainingTokenLifetime() {
         when(redisTemplate.opsForValue()).thenReturn(values);
-        var claims = new TokenService.TokenClaims(UUID.randomUUID(), "user@example.com", "USER", "jti-123",
+        var claims = new TokenService.TokenClaims(UUID.randomUUID(), "user@example.com", "USER", java.util.List.of(), "jti-123",
                 Instant.now().plusSeconds(600));
 
         service.revoke(claims);
@@ -46,7 +46,7 @@ class RedisTokenRevocationServiceTest {
         when(redisTemplate.opsForValue()).thenReturn(values);
         doThrow(new RedisConnectionFailureException("redis unavailable"))
                 .when(values).set(anyString(), anyString(), ArgumentMatchers.<Duration>any());
-        var claims = new TokenService.TokenClaims(UUID.randomUUID(), "user@example.com", "USER", "jti-123",
+        var claims = new TokenService.TokenClaims(UUID.randomUUID(), "user@example.com", "USER", java.util.List.of(), "jti-123",
                 Instant.now().plusSeconds(600));
 
         assertThrows(TokenRevocationUnavailableException.class, () -> service.revoke(claims));

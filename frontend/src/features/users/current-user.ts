@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
-import type { User } from "@/features/tickets/types";
+import type { Permission, User } from "@/features/tickets/types";
 
 export const roleLabels: Record<string, string> = {
   ADMIN: "Yönetici",
@@ -20,4 +20,8 @@ export function useCurrentUser() {
 
 export function initials(user?: User) {
   return user ? `${user.name.charAt(0)}${user.surname.charAt(0)}`.toLocaleUpperCase("tr-TR") : "—";
+}
+
+export function hasPermission(user: User | undefined, permission: Permission) {
+  return !!user?.permissions.includes(permission);
 }

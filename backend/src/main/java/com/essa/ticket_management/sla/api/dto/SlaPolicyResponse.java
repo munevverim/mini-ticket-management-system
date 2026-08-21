@@ -11,5 +11,7 @@ public record SlaPolicyResponse(
         int version,
         long responseTargetSeconds,
         long resolutionTargetSeconds,
-        Instant effectiveFrom
+        Instant effectiveFrom,
+        Long calendarId,
+        String calendarName
 ) {}

@@ -8,5 +8,6 @@ import jakarta.validation.constraints.Size;
 public record UpdateSlaPolicyRequest(
         @NotBlank @Size(max = 100) String name,
         @NotNull @Positive Long responseTargetSeconds,
-        @NotNull @Positive Long resolutionTargetSeconds
+        @NotNull @Positive Long resolutionTargetSeconds,
+        Long calendarId
 ) {}

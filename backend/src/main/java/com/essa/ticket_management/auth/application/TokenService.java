@@ -3,6 +3,7 @@ package com.essa.ticket_management.auth.application;
 import com.essa.ticket_management.user.domain.User;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public interface TokenService {
@@ -10,5 +11,5 @@ public interface TokenService {
     TokenClaims verify(String token);
 
     record AccessToken(String value, long expiresInSeconds) {}
-    record TokenClaims(UUID userId, String email, String role, String tokenId, Instant expiresAt) {}
+    record TokenClaims(UUID userId, String email, String role, List<String> permissions, String tokenId, Instant expiresAt) {}
 }

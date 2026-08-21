@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { changeTicketStatus, getSubtasks, getTicket } from "../ticket-api";
 import type { TicketStatus } from "../types";
-import { useCurrentUser } from "@/features/users/current-user";
+import { hasPermission, useCurrentUser } from "@/features/users/current-user";
 import { StatusBadge } from "./ticket-ui";
 import { getErrorMessage } from "@/lib/api-client";
 const next: Partial<Record<TicketStatus, TicketStatus>> = {
@@ -50,7 +50,7 @@ export function TicketStatusTransition({ id }: { id: string }) {
   });
   if (!ticket || !user) return null;
   const target = next[ticket.status];
-  const privileged = user.role === "MANAGER" || user.role === "ADMIN";
+  const privileged = hasPermission(user, "TICKET_STATUS_CHANGE_ANY");
   const creator = user.id === ticket.createdBy.id;
   const assignee = ticket.assignees.some(a => a.id === user.id);
   const hasAssignee = ticket.assignees.length > 0;

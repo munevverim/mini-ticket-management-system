@@ -7,6 +7,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
 
 @Entity
@@ -84,8 +85,8 @@ public class TicketSla {
         this.resolutionTargetSeconds = policy.getResolutionTargetSeconds();
         this.startedAt = startedAt;
         this.currentCycle = 1;
-        this.responseDueAt = startedAt.plusSeconds(responseTargetSeconds);
-        this.resolutionDueAt = startedAt.plusSeconds(resolutionTargetSeconds);
+        this.responseDueAt = BusinessCalendarClock.addBusinessDuration(startedAt, Duration.ofSeconds(responseTargetSeconds), policy.getCalendar());
+        this.resolutionDueAt = BusinessCalendarClock.addBusinessDuration(startedAt, Duration.ofSeconds(resolutionTargetSeconds), policy.getCalendar());
         this.responseState = SlaState.PENDING;
         this.resolutionState = SlaState.PENDING;
     }
@@ -113,8 +114,8 @@ public class TicketSla {
     public void startNewCycle(Instant occurredAt) {
         currentCycle++;
         startedAt = occurredAt;
-        responseDueAt = occurredAt.plusSeconds(responseTargetSeconds);
-        resolutionDueAt = occurredAt.plusSeconds(resolutionTargetSeconds);
+        responseDueAt = BusinessCalendarClock.addBusinessDuration(occurredAt, Duration.ofSeconds(responseTargetSeconds), policy.getCalendar());
+        resolutionDueAt = BusinessCalendarClock.addBusinessDuration(occurredAt, Duration.ofSeconds(resolutionTargetSeconds), policy.getCalendar());
         firstResponseAt = null;
         firstRespondedBy = null;
         responseState = SlaState.PENDING;
@@ -132,17 +133,20 @@ public class TicketSla {
 
     public boolean responseWarningDue(Instant now, double warningRatio) {
         return firstResponseAt == null && responseWarningSentAt == null
-                && !now.isBefore(startedAt.plusSeconds((long) (responseTargetSeconds * warningRatio)));
+                && !now.isBefore(BusinessCalendarClock.addBusinessDuration(startedAt,
+                        Duration.ofSeconds((long) (responseTargetSeconds * warningRatio)), policy.getCalendar()));
     }
 
     public boolean resolutionWarningDue(Instant now, double warningRatio) {
         return resolvedAt == null && resolutionWarningSentAt == null
-                && !now.isBefore(startedAt.plusSeconds((long) (resolutionTargetSeconds * warningRatio)));
+                && !now.isBefore(BusinessCalendarClock.addBusinessDuration(startedAt,
+                        Duration.ofSeconds((long) (resolutionTargetSeconds * warningRatio)), policy.getCalendar()));
     }
 
     public boolean resolutionCriticalDue(Instant now, double criticalRatio) {
         return resolvedAt == null && resolutionCriticalSentAt == null
-                && !now.isBefore(startedAt.plusSeconds((long) (resolutionTargetSeconds * criticalRatio)))
+                && !now.isBefore(BusinessCalendarClock.addBusinessDuration(startedAt,
+                        Duration.ofSeconds((long) (resolutionTargetSeconds * criticalRatio)), policy.getCalendar()))
                 && now.isBefore(resolutionDueAt);
     }
 

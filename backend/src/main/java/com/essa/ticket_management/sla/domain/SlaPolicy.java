@@ -43,8 +43,12 @@ public class SlaPolicy {
     @Column(name = "effective_to")
     private Instant effectiveTo;
 
-    public SlaPolicy(String name, TicketPriority priority, int version,
-                      long responseTargetSeconds, long resolutionTargetSeconds, Instant effectiveFrom) {
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "calendar_id")
+    private BusinessCalendar calendar;
+
+    public SlaPolicy(String name, TicketPriority priority, int version, long responseTargetSeconds,
+                      long resolutionTargetSeconds, Instant effectiveFrom, BusinessCalendar calendar) {
         this.name = name;
         this.priority = priority;
         this.version = version;
@@ -52,6 +56,7 @@ public class SlaPolicy {
         this.resolutionTargetSeconds = resolutionTargetSeconds;
         this.active = true;
         this.effectiveFrom = effectiveFrom;
+        this.calendar = calendar;
     }
 
     public void close(Instant at) {

@@ -2,7 +2,6 @@ package com.essa.ticket_management.notification.infrastructure.websocket;
 
 import com.essa.ticket_management.auth.application.TokenService;
 import com.essa.ticket_management.auth.infrastructure.security.RedisTokenRevocationValidator;
-import com.essa.ticket_management.user.domain.Role;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,12 +66,11 @@ public class WebSocketAuthenticationInterceptor implements ChannelInterceptor {
         }
         try {
             TokenService.TokenClaims claims = tokens.verify(header.substring(7).trim());
-            Role role = Role.valueOf(claims.role());
             if (!revocation.isAllowed(claims.tokenId())) throw rejection("revoked_token", sessionId, claims.userId().toString());
             if (!sessions.register(sessionId, claims)) throw rejection("duplicate_connect", sessionId, claims.userId().toString());
             accessor.setUser(new UsernamePasswordAuthenticationToken(claims.userId().toString(), null,
-                    List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))));
-            log.debug("WebSocket user authenticated. sessionId={}, userId={}, role={}", sessionId, claims.userId(), role);
+                    List.of(new SimpleGrantedAuthority("ROLE_" + claims.role()))));
+            log.debug("WebSocket user authenticated. sessionId={}, userId={}, role={}", sessionId, claims.userId(), claims.role());
         } catch (MessagingException exception) {
             throw exception;
         } catch (RuntimeException exception) {

@@ -7,6 +7,7 @@ import type { SubtaskHistoryEvent, SubtaskStatus, Ticket, User } from "../types"
 import { assignSubtask, changeSubtaskStatus, createSubtask, deleteSubtask, getSubtaskHistory, getSubtasks, newIdempotencyKey, unassignSubtask, updateSubtask } from "../ticket-api";
 import { inputClass } from "./ticket-ui";
 import { getErrorMessage } from "@/lib/api-client";
+import { hasPermission } from "@/features/users/current-user";
 
 const statusLabels: Record<SubtaskStatus, string> = {
   TODO: "Yapılacak",
@@ -26,8 +27,9 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [showAllHistory, setShowAllHistory] = useState(false);
-  const management = currentUser?.role === "MANAGER" || currentUser?.role === "ADMIN";
-  const canCreate = ticket.status !== "CLOSED" && !!currentUser && (management || ticket.assignees.some(a => a.id === currentUser.id));
+  const canManageAny = hasPermission(currentUser, "SUBTASK_MANAGE_ANY");
+  const canAssignSubtask = hasPermission(currentUser, "SUBTASK_ASSIGN");
+  const canCreate = ticket.status !== "CLOSED" && !!currentUser && (canManageAny || ticket.assignees.some(a => a.id === currentUser.id));
   const queryKey = ["subtasks", String(ticket.id)];
   const subtasks = useQuery({ queryKey, queryFn: () => getSubtasks(ticket.id) });
   const history = useQuery({ queryKey: ["subtask-history", historyId], queryFn: () => getSubtaskHistory(historyId!), enabled: historyId !== null });
@@ -56,9 +58,9 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
       <div className="mt-4 space-y-3">
         {subtasks.isLoading && <p className="text-sm text-slate-400">Alt görevler yükleniyor...</p>}
         {subtasks.data?.map(item => {
-          const canChangeStatus = ticket.status !== "CLOSED" && !!currentUser && (management || currentUser.id === item.assignedTo?.id);
-          const canDelete = ticket.status !== "CLOSED" && !!currentUser && (management || currentUser.id === item.createdBy.id);
-          const canUpdate = ticket.status !== "CLOSED" && !!currentUser && (management || currentUser.id === item.createdBy.id || currentUser.id === item.assignedTo?.id);
+          const canChangeStatus = ticket.status !== "CLOSED" && !!currentUser && (canManageAny || currentUser.id === item.assignedTo?.id);
+          const canDelete = ticket.status !== "CLOSED" && !!currentUser && (canManageAny || currentUser.id === item.createdBy.id);
+          const canUpdate = ticket.status !== "CLOSED" && !!currentUser && (canManageAny || currentUser.id === item.createdBy.id || currentUser.id === item.assignedTo?.id);
           return (
             <div key={item.id} className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-start gap-3">
@@ -97,7 +99,7 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
                     </div>
                   )}
                 </div>
-                {management ? (
+                {canAssignSubtask ? (
                   <select value={item.assignedTo?.id ?? ""} disabled={ticket.status === "CLOSED" || assign.isPending || unassign.isPending} onChange={event => event.target.value ? assign.mutate({ id: item.id, userId: event.target.value }) : unassign.mutate(item.id)} className={inputClass}>
                     <option value="">Atanmadı</option>
                     {users.map(user => <option key={user.id} value={user.id}>{user.name} {user.surname}</option>)}
@@ -136,7 +138,7 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
           <h4 className="text-sm font-bold">Yeni alt görev</h4>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <input value={title} onChange={event => { createIdempotencyKey.current = newIdempotencyKey(); setTitle(event.target.value); }} maxLength={200} required placeholder="Alt görev başlığı" className={inputClass} />
-            {management && <select value={assigneeId} onChange={event => { createIdempotencyKey.current = newIdempotencyKey(); setAssigneeId(event.target.value); }} className={inputClass}><option value="">Ticket atanan kişisi</option>{users.map(user => <option key={user.id} value={user.id}>{user.name} {user.surname}</option>)}</select>}
+            {canAssignSubtask && <select value={assigneeId} onChange={event => { createIdempotencyKey.current = newIdempotencyKey(); setAssigneeId(event.target.value); }} className={inputClass}><option value="">Ticket atanan kişisi</option>{users.map(user => <option key={user.id} value={user.id}>{user.name} {user.surname}</option>)}</select>}
           </div>
           <textarea value={description} onChange={event => { createIdempotencyKey.current = newIdempotencyKey(); setDescription(event.target.value); }} maxLength={1000} placeholder="Açıklama (isteğe bağlı)" className={`${inputClass} mt-3 min-h-20 py-3`} />
           <button disabled={!title.trim() || create.isPending} className="mt-3 flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Plus size={16} />{create.isPending ? "Ekleniyor..." : "Alt görev ekle"}</button>

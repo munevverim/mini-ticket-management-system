@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Clock3, RotateCcw, Send, Timer, UserRound } from "lucide-react";
 import { useRef, useState } from "react";
-import { useCurrentUser } from "@/features/users/current-user";
+import { hasPermission, useCurrentUser } from "@/features/users/current-user";
 import {
   assignTicket,
   createComment,
@@ -33,8 +33,7 @@ export function TicketDetail({ id }: { id: string }) {
   const [reopenReason, setReopenReason] = useState("");
   const [tab, setTab] = useState<"detail" | "comments" | "history">("detail");
   const { data: currentUser } = useCurrentUser();
-  const canAssign =
-    currentUser?.role === "ADMIN" || currentUser?.role === "MANAGER";
+  const canAssign = hasPermission(currentUser, "TICKET_ASSIGN");
 
   const ticket = useQuery({
     queryKey: ["ticket", id],

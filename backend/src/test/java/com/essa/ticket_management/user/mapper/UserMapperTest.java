@@ -1,5 +1,6 @@
 package com.essa.ticket_management.user.mapper;
 
+import com.essa.ticket_management.TestRoles;
 import com.essa.ticket_management.user.domain.*;
 import org.junit.jupiter.api.Test;
 
@@ -17,13 +18,13 @@ class UserMapperTest {
         when(user.getName()).thenReturn("Essa");
         when(user.getSurname()).thenReturn("Verim");
         when(user.getEmail()).thenReturn("essa@example.com");
-        when(user.getRole()).thenReturn(Role.USER);
+        when(user.getRole()).thenReturn(TestRoles.user());
 
         var response = mapper.toResponse(user);
 
         assertEquals(id(7), response.id());
         assertEquals("essa@example.com", response.email());
-        assertEquals(Role.USER, response.role());
+        assertEquals("USER", response.role().name());
         assertFalse(java.util.Arrays.stream(response.getClass().getRecordComponents())
                 .anyMatch(component -> component.getName().toLowerCase().contains("password")));
     }

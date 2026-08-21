@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { useCurrentUser } from "@/features/users/current-user";
+import { hasPermission, useCurrentUser } from "@/features/users/current-user";
 import { createTicket, getTicketCategories, getUsers, newIdempotencyKey } from "../ticket-api";
 import type { TicketPriority } from "../types";
 import { Field, inputClass, UserMultiSelect } from "./ticket-ui";
@@ -12,7 +12,7 @@ import { getErrorMessage } from "@/lib/api-client";
 export function CreateTicketForm() {
   const router = useRouter();
   const { data: currentUser } = useCurrentUser();
-  const canAssign = currentUser?.role === "MANAGER" || currentUser?.role === "ADMIN";
+  const canAssign = hasPermission(currentUser, "TICKET_ASSIGN");
   const users = useQuery({ queryKey: ["users"], queryFn: getUsers, enabled: canAssign });
   const categories = useQuery({ queryKey: ["ticket-categories"], queryFn: getTicketCategories });
   const [form, setForm] = useState({ categoryId: "", subcategoryId: "", title: "", description: "", priority: "MEDIUM" as TicketPriority, assigneeIds: [] as string[] });

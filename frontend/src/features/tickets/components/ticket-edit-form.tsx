@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { getTicket, getTicketCategories, updateTicket } from "../ticket-api";
 import type { TicketPriority } from "../types";
 import { EmptyState, inputClass } from "./ticket-ui";
-import { useCurrentUser } from "@/features/users/current-user";
+import { hasPermission, useCurrentUser } from "@/features/users/current-user";
 import { getErrorMessage } from "@/lib/api-client";
 
 export function TicketEditForm({ id }: { id: string }) {
@@ -43,7 +43,7 @@ export function TicketEditForm({ id }: { id: string }) {
 
   if (ticket.isLoading || userLoading || categories.isLoading) return <EmptyState>Talep yükleniyor...</EmptyState>;
   if (!ticket.data) return <EmptyState>Talep bulunamadı.</EmptyState>;
-  const allowed = user && (user.role === "ADMIN" || user.id === ticket.data.createdBy.id);
+  const allowed = user && (hasPermission(user, "TICKET_UPDATE_ANY") || user.id === ticket.data.createdBy.id);
   if (!allowed) return <EmptyState>Bu talebi güncelleme yetkiniz yok.</EmptyState>;
   if (ticket.data.status === "CLOSED") return <EmptyState>Kapalı talepler güncellenemez.</EmptyState>;
 

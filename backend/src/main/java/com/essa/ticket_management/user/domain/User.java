@@ -23,8 +23,13 @@ public class User extends UuidBaseEntity {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    // Eager: a user's role (and its permissions) is needed essentially every time a User is
+    // loaded — for access-policy checks, JWT issuance, /me — and CurrentUserProvider.get() is
+    // routinely called as a bare method argument (evaluated before the callee's own
+    // @Transactional boundary opens), so a lazy proxy here would be unreachable by the time
+    // most callers touch it.
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "role_id", nullable = false)
     private Role role;
 
     public User(String name, String surname, String email, String passwordHash, Role role) {

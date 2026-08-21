@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -38,9 +39,11 @@ public class JwtTokenService implements TokenService {
     public AccessToken issueAccessToken(User user) {
         Instant now = clock.instant();
         Instant expiry = now.plus(config.accessTokenExpiration());
+        List<String> permissions = user.getRole().getPermissions().stream().map(Enum::name).toList();
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .issuer(config.issuer()).subject(user.getId().toString())
-                .claim("email", user.getEmail()).claim("role", user.getRole().name())
+                .claim("email", user.getEmail()).claim("role", user.getRole().getName())
+                .claim("permissions", permissions)
                 .jwtID(UUID.randomUUID().toString()).issueTime(Date.from(now)).expirationTime(Date.from(expiry))
                 .build();
         try {
@@ -62,8 +65,10 @@ public class JwtTokenService implements TokenService {
             JWTClaimsSet c = jwt.getJWTClaimsSet();
             if (!config.issuer().equals(c.getIssuer()) || c.getExpirationTime() == null ||
                     !c.getExpirationTime().toInstant().isAfter(clock.instant())) throw new JOSEException("Expired token");
+            List<String> permissions = c.getStringListClaim("permissions");
             return new TokenClaims(UUID.fromString(c.getSubject()), c.getStringClaim("email"),
-                    c.getStringClaim("role"), c.getJWTID(), c.getExpirationTime().toInstant());
+                    c.getStringClaim("role"), permissions == null ? List.of() : permissions,
+                    c.getJWTID(), c.getExpirationTime().toInstant());
         } catch (Exception exception) {
             throw new IllegalArgumentException("Invalid access token", exception);
         }

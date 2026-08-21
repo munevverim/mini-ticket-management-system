@@ -33,7 +33,7 @@ class WebSocketSecurityInterceptorTest {
         sessions = new WebSocketSessionSecurityRegistry();
         inbound = new WebSocketAuthenticationInterceptor(tokens, revocation, sessions);
         outbound = new WebSocketOutboundSecurityInterceptor(sessions, revocation);
-        claims = new TokenService.TokenClaims(UUID.randomUUID(), "user@example.com", "USER", "jti-1", Instant.now().plusSeconds(300));
+        claims = new TokenService.TokenClaims(UUID.randomUUID(), "user@example.com", "USER", java.util.List.of(), "jti-1", Instant.now().plusSeconds(300));
     }
 
     @Test

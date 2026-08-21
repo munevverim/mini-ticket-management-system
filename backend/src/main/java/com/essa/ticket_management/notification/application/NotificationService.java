@@ -38,7 +38,7 @@ public class NotificationService {
 
     public void ticketCreated(Ticket ticket, User actor) {
         NotificationTemplateContext context = NotificationTemplateContext.ticket(ticket, actor);
-        users.findAllByRoleIn(List.of(Role.MANAGER, Role.ADMIN)).stream().filter(u -> !u.getId().equals(actor.getId()))
+        users.findAllByRolePermission(Permission.TICKET_VIEW_ANY).stream().filter(u -> !u.getId().equals(actor.getId()))
                 .forEach(u -> publish(ticket, actor, u, NotificationType.TICKET_CREATED, context));
     }
 
@@ -88,14 +88,14 @@ public class NotificationService {
 
     public void slaAlert(Ticket ticket, NotificationType type, String title, String message) {
         Set<User> recipients = new LinkedHashSet<>(ticket.getAssignees());
-        recipients.addAll(users.findAllByRoleIn(List.of(Role.MANAGER, Role.ADMIN)));
+        recipients.addAll(users.findAllByRolePermission(Permission.TICKET_VIEW_ANY));
         recipients.forEach(recipient -> publish(ticket, null, recipient, type, title, message));
     }
 
     public void resolutionSlaAlert(Ticket ticket, NotificationType type, String title, String message) {
         Set<User> recipients = new LinkedHashSet<>(ticket.getAssignees());
         if (type != NotificationType.SLA_RESOLUTION_APPROACHING || ticket.getAssignees().isEmpty()) {
-            recipients.addAll(users.findAllByRoleIn(List.of(Role.MANAGER, Role.ADMIN)));
+            recipients.addAll(users.findAllByRolePermission(Permission.TICKET_VIEW_ANY));
         }
         recipients.forEach(recipient -> publish(ticket, null, recipient, type, title, message));
     }

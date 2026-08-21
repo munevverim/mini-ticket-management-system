@@ -4,8 +4,11 @@ import com.essa.ticket_management.auth.api.dto.*;
 import com.essa.ticket_management.auth.application.exception.*;
 import com.essa.ticket_management.auth.domain.*;
 import com.essa.ticket_management.user.infrastructure.persistence.UserRepository;
+import com.essa.ticket_management.user.infrastructure.persistence.RoleRepository;
 import com.essa.ticket_management.user.domain.User;
 import com.essa.ticket_management.user.domain.Role;
+import com.essa.ticket_management.user.api.dto.RoleSummaryResponse;
+import com.essa.ticket_management.user.application.exception.DefaultRoleNotConfiguredException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +27,7 @@ public class AuthenticationService {
     private static final Logger log = LoggerFactory.getLogger(AuthenticationService.class);
     private static final String DUMMY_PASSWORD_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
@@ -35,11 +39,13 @@ public class AuthenticationService {
     public RegisterResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCase(email)) throw new EmailAlreadyExistsException();
+        Role defaultRole = roleRepository.findByIsDefaultTrue().orElseThrow(DefaultRoleNotConfiguredException::new);
         try {
             User user = userRepository.save(new User(request.name().trim(), request.surname().trim(), email,
-                    passwordEncoder.encode(request.password()), Role.USER));
-            log.info("User registered. userId={}, role={}", user.getId(), user.getRole());
-            return new RegisterResponse(user.getId(), user.getName(), user.getSurname(), user.getEmail(), user.getRole());
+                    passwordEncoder.encode(request.password()), defaultRole));
+            log.info("User registered. userId={}, role={}", user.getId(), user.getRole().getName());
+            return new RegisterResponse(user.getId(), user.getName(), user.getSurname(), user.getEmail(),
+                    new RoleSummaryResponse(user.getRole().getId(), user.getRole().getName()));
         } catch (DataIntegrityViolationException exception) {
             throw new EmailAlreadyExistsException();
         }
@@ -59,7 +65,7 @@ public class AuthenticationService {
         }
         AuthResponse response = tokens(user, refreshTokenService.issue(user).value());
         clearFailuresAfterCommit(email);
-        log.info("User authenticated. userId={}, role={}", user.getId(), user.getRole());
+        log.info("User authenticated. userId={}, role={}", user.getId(), user.getRole().getName());
         return response;
     }
 

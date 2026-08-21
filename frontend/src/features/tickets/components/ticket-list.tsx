@@ -25,7 +25,7 @@ import {
   PriorityBadge,
   StatusBadge,
 } from "./ticket-ui";
-import { useCurrentUser } from "@/features/users/current-user";
+import { hasPermission, useCurrentUser } from "@/features/users/current-user";
 import { getErrorMessage } from "@/lib/api-client";
 import { usePagination } from "@/lib/use-pagination";
 export function TicketList({
@@ -104,7 +104,7 @@ export function TicketList({
               {query.data.content.map((ticket) => {
                 const canManage =
                   !!currentUser &&
-                  (currentUser.role === "ADMIN" ||
+                  (hasPermission(currentUser, "TICKET_UPDATE_ANY") ||
                     ticket.createdBy.id === currentUser.id);
                 const closed = ticket.status === "CLOSED";
                 return (

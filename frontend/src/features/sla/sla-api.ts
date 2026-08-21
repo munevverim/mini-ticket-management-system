@@ -54,12 +54,15 @@ export type SlaPolicy = {
   responseTargetSeconds: number;
   resolutionTargetSeconds: number;
   effectiveFrom: string;
+  calendarId: number | null;
+  calendarName: string | null;
 };
 
 export type UpdateSlaPolicyPayload = {
   name: string;
   responseTargetSeconds: number;
   resolutionTargetSeconds: number;
+  calendarId: number | null;
 };
 
 export async function getSlaPolicies() {
@@ -68,4 +71,51 @@ export async function getSlaPolicies() {
 
 export async function updateSlaPolicy(priority: TicketPriority, payload: UpdateSlaPolicyPayload) {
   return (await apiClient.put<SlaPolicy>(`/sla/policies/${priority}`, payload)).data;
+}
+
+export type BusinessCalendarHour = { dayOfWeek: number; startTime: string; endTime: string };
+export type BusinessCalendar = {
+  id: number;
+  name: string;
+  timezone: string;
+  holidayCalendarId: number | null;
+  holidayCalendarName: string | null;
+  hours: BusinessCalendarHour[];
+};
+
+export async function getBusinessCalendars() {
+  return (await apiClient.get<BusinessCalendar[]>("/sla/business-calendars")).data;
+}
+
+export type SaveBusinessCalendarPayload = { name: string; timezone: string; holidayCalendarId: number | null };
+
+export async function createBusinessCalendar(payload: SaveBusinessCalendarPayload) {
+  return (await apiClient.post<BusinessCalendar>("/sla/business-calendars", payload)).data;
+}
+
+export async function updateBusinessCalendar(id: number, payload: SaveBusinessCalendarPayload) {
+  return (await apiClient.put<BusinessCalendar>(`/sla/business-calendars/${id}`, payload)).data;
+}
+
+export async function updateBusinessCalendarHours(id: number, payload: { hours: BusinessCalendarHour[] }) {
+  return (await apiClient.put<BusinessCalendar>(`/sla/business-calendars/${id}/hours`, payload)).data;
+}
+
+export type HolidayDate = { id: number; date: string; name: string | null };
+export type HolidayCalendar = { id: number; name: string; dates: HolidayDate[] };
+
+export async function getHolidayCalendars() {
+  return (await apiClient.get<HolidayCalendar[]>("/sla/holiday-calendars")).data;
+}
+
+export async function createHolidayCalendar(payload: { name: string }) {
+  return (await apiClient.post<HolidayCalendar>("/sla/holiday-calendars", payload)).data;
+}
+
+export async function addHolidayDate(calendarId: number, payload: { date: string; name: string }) {
+  return (await apiClient.post<HolidayCalendar>(`/sla/holiday-calendars/${calendarId}/dates`, payload)).data;
+}
+
+export async function removeHolidayDate(calendarId: number, dateId: number) {
+  await apiClient.delete(`/sla/holiday-calendars/${calendarId}/dates/${dateId}`);
 }

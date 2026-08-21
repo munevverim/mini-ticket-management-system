@@ -47,14 +47,14 @@ function ProfileForm({ user }: { user: User }) {
         <span className="grid size-20 place-items-center rounded-full bg-[#061a31] text-2xl font-bold text-white">{initials(user)}</span>
         <div>
           <h2 className="font-bold">{`${user.name} ${user.surname}`}</h2>
-          <p className="text-sm text-slate-500">{roleLabels[user.role] ?? user.role}</p>
+          <p className="text-sm text-slate-500">{roleLabels[user.role.name] ?? user.role.name}</p>
         </div>
       </div>
       <form className="mt-6 grid gap-5 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); profileMutation.mutate(); }}>
         <label className="text-sm font-semibold">Ad<input required maxLength={100} value={name} onChange={event => setName(event.target.value)} className={`${inputClass} mt-2`}/></label>
         <label className="text-sm font-semibold">Soyad<input required maxLength={100} value={surname} onChange={event => setSurname(event.target.value)} className={`${inputClass} mt-2`}/></label>
         <label className="text-sm font-semibold">E-posta<input readOnly value={user.email} className={`${inputClass} mt-2 bg-slate-50`}/></label>
-        <label className="text-sm font-semibold">Rol<input readOnly value={roleLabels[user.role] ?? user.role} className={`${inputClass} mt-2 bg-slate-50`}/></label>
+        <label className="text-sm font-semibold">Rol<input readOnly value={roleLabels[user.role.name] ?? user.role.name} className={`${inputClass} mt-2 bg-slate-50`}/></label>
         <div className="flex items-center gap-3 sm:col-span-2">
           <button disabled={profileMutation.isPending || !name.trim() || !surname.trim()} className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white disabled:opacity-50">{profileMutation.isPending ? "Kaydediliyor..." : "Profili Güncelle"}</button>
           {profileMutation.isSuccess && <span className="text-sm text-emerald-600">Profil güncellendi.</span>}

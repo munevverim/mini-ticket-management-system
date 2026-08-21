@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Search, Timer } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useCurrentUser } from "@/features/users/current-user";
+import { hasPermission, useCurrentUser } from "@/features/users/current-user";
 import { getTicketCategories, getUsers } from "@/features/tickets/ticket-api";
 import { EmptyState, inputClass, PriorityBadge, StatusBadge } from "@/features/tickets/components/ticket-ui";
 import type { TicketPriority, TicketStatus } from "@/features/tickets/types";
@@ -29,7 +29,7 @@ export function SlaOperationsContent() {
   const [assigneeId, setAssigneeId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const { page, size, resetPage, nextPage, prevPage, changeSize } = usePagination(20);
-  const allowed = currentUser?.role === "ADMIN" || currentUser?.role === "MANAGER";
+  const allowed = hasPermission(currentUser, "SLA_VIEW");
   const users = useQuery({ queryKey: ["users"], queryFn: getUsers, enabled: allowed });
   const categories = useQuery({ queryKey: ["ticket-categories"], queryFn: getTicketCategories, enabled: allowed });
   const query = useQuery({

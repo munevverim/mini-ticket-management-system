@@ -1,6 +1,7 @@
 package com.essa.ticket_management.user.application;
 
 import com.essa.ticket_management.shared.api.PageResponse;
+import com.essa.ticket_management.user.api.dto.CurrentUserResponse;
 import com.essa.ticket_management.user.api.dto.UserResponse;
 import com.essa.ticket_management.user.application.exception.UserNotFoundException;
 import com.essa.ticket_management.user.infrastructure.persistence.UserRepository;
@@ -31,7 +32,7 @@ public class UserQueryService {
     }
 
     @Transactional(readOnly = true)
-    public UserResponse getCurrentUser(User user) {
-        return userMapper.toResponse(user);
+    public CurrentUserResponse getCurrentUser(User user) {
+        return userMapper.toCurrentUserResponse(user);
     }
 }

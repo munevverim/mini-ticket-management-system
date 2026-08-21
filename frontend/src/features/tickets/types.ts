@@ -1,7 +1,14 @@
 export type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
 export type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-export type UserRole = "USER" | "MANAGER" | "ADMIN";
+export type UserRole = { id: number; name: string };
 export type SubtaskStatus = "TODO" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+export type Permission =
+  | "TICKET_ASSIGN" | "TICKET_VIEW_ANY" | "TICKET_UPDATE_ANY" | "TICKET_DELETE_ANY"
+  | "TICKET_STATUS_CHANGE_ANY" | "TICKET_REOPEN_ANY"
+  | "SUBTASK_ASSIGN" | "SUBTASK_MANAGE_ANY"
+  | "USER_VIEW" | "USER_MANAGE_ROLE"
+  | "REPORT_VIEW" | "SLA_VIEW" | "SLA_POLICY_MANAGE" | "SLA_CALENDAR_MANAGE"
+  | "TICKET_CATEGORY_MANAGE" | "ROLE_MANAGE";
 
 export type TicketUser = { id: string; name: string; surname: string; email: string };
 export type TicketSubcategory = { id: number; code: string; name: string };
@@ -24,7 +31,7 @@ export type TicketSla = {
 export type Comment = { id: number; ticketId: number; user: TicketUser; message: string; createdAt: string };
 export type PageResponse<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number; first: boolean; last: boolean };
 export type TicketStatistics = { total: number; byStatus: Partial<Record<TicketStatus, number>>; byPriority: Partial<Record<TicketPriority, { count: number; percentage: number }>> };
-export type User = TicketUser & { role: UserRole; createdAt: string; updatedAt: string };
+export type User = TicketUser & { role: UserRole; createdAt: string; updatedAt: string; permissions: Permission[] };
 export type TicketHistoryEvent = {
   id: number;
   eventType: "CREATED" | "UPDATED" | "ASSIGNED" | "STATUS_CHANGED" | "COMMENT_ADDED" | "REOPENED" | "DELETED";

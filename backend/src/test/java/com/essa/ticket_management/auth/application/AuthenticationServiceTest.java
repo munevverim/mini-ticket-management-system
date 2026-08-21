@@ -1,11 +1,12 @@
 package com.essa.ticket_management.auth.application;
 
+import com.essa.ticket_management.TestRoles;
 import com.essa.ticket_management.auth.api.dto.*;
 import com.essa.ticket_management.auth.application.exception.*;
 import com.essa.ticket_management.auth.domain.*;
+import com.essa.ticket_management.user.infrastructure.persistence.RoleRepository;
 import com.essa.ticket_management.user.infrastructure.persistence.UserRepository;
 import com.essa.ticket_management.user.domain.User;
-import com.essa.ticket_management.user.domain.Role;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class AuthenticationServiceTest {
     @Mock UserRepository users;
+    @Mock RoleRepository roleRepository;
     @Mock PasswordEncoder passwordEncoder;
     @Mock TokenService tokenService;
     @Mock RefreshTokenService refreshTokens;
@@ -34,6 +36,7 @@ class AuthenticationServiceTest {
     void registerNormalizesEmailAndHashesPassword() {
         when(passwordEncoder.encode("password123")).thenReturn("hash");
         when(users.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(roleRepository.findByIsDefaultTrue()).thenReturn(Optional.of(TestRoles.user()));
 
         RegisterResponse response = service.register(new RegisterRequest(" Essa ", " Verim ",
                 " ESSA@EXAMPLE.COM ", "password123"));
@@ -42,7 +45,7 @@ class AuthenticationServiceTest {
         verify(users).save(captor.capture());
         assertEquals("essa@example.com", captor.getValue().getEmail());
         assertEquals("hash", captor.getValue().getPasswordHash());
-        assertEquals(Role.USER, response.role());
+        assertEquals("USER", response.role().name());
     }
 
     @Test
@@ -55,7 +58,7 @@ class AuthenticationServiceTest {
 
     @Test
     void loginIssuesBothTokensForValidCredentials() {
-        User user = new User("Essa", "Verim", "essa@example.com", "hash", Role.USER);
+        User user = new User("Essa", "Verim", "essa@example.com", "hash", TestRoles.user());
         when(users.findByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("password123", "hash")).thenReturn(true);
         when(refreshTokens.issue(user)).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh"));
@@ -73,7 +76,7 @@ class AuthenticationServiceTest {
     void logoutRevokesRefreshAndAccessTokens() {
         UUID userId = UUID.randomUUID();
         TokenService.TokenClaims claims = new TokenService.TokenClaims(
-                userId, "essa@example.com", "USER", "jti-1", Instant.now().plusSeconds(600));
+                userId, "essa@example.com", "USER", java.util.List.of(), "jti-1", Instant.now().plusSeconds(600));
         when(tokenService.verify("access")).thenReturn(claims);
 
         service.logout("access", "refresh");

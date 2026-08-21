@@ -121,6 +121,35 @@ services:
     restart: unless-stopped
     networks: [ticket-network]
 
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [ticket-network]
+
+  grafana:
+    image: grafana/grafana-oss:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks: [ticket-network]
+
 volumes:
   postgres_data:
     name: ticket-management-postgres-data
@@ -128,6 +157,10 @@ volumes:
     name: ticket-management-redis-data
   rabbitmq_data:
     name: ticket-management-rabbitmq-data
+  prometheus_data:
+    name: ticket-management-prometheus-data
+  grafana_data:
+    name: ticket-management-grafana-data
 
 networks:
   ticket-network:

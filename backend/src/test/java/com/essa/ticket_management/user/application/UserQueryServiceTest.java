@@ -1,5 +1,6 @@
 package com.essa.ticket_management.user.application;
 
+import com.essa.ticket_management.user.api.dto.RoleSummaryResponse;
 import com.essa.ticket_management.user.api.dto.UserResponse;
 import com.essa.ticket_management.user.application.exception.UserNotFoundException;
 import com.essa.ticket_management.user.domain.*;
@@ -27,7 +28,7 @@ class UserQueryServiceTest {
     void returnsUserById() {
         User user = mock(User.class);
         UserResponse response = new UserResponse(id(1), "Essa", "Verim", "essa@example.com",
-                Role.USER, null, null);
+                new RoleSummaryResponse(1L, "USER"), null, null);
         when(repository.findById(id(1))).thenReturn(Optional.of(user));
         when(mapper.toResponse(user)).thenReturn(response);
 
@@ -45,7 +46,7 @@ class UserQueryServiceTest {
         Pageable pageable = PageRequest.of(0, 20);
         User user = mock(User.class);
         UserResponse response = new UserResponse(id(1), "Essa", "Verim", "essa@example.com",
-                Role.USER, null, null);
+                new RoleSummaryResponse(1L, "USER"), null, null);
         when(repository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(user), pageable, 1));
         when(mapper.toResponse(user)).thenReturn(response);
 

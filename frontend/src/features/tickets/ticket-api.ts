@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { Comment, PageResponse, Subtask, SubtaskHistoryEvent, SubtaskStatus, Ticket, TicketCategory, TicketHistoryEvent, TicketPriority, TicketSla, TicketStatistics, User, UserRole } from "./types";
+import type { Comment, PageResponse, Subtask, SubtaskHistoryEvent, SubtaskStatus, Ticket, TicketCategory, TicketHistoryEvent, TicketPriority, TicketSla, TicketStatistics, User } from "./types";
 
 export function newIdempotencyKey() { return crypto.randomUUID(); }
 
@@ -48,8 +48,8 @@ export async function unassignSubtask(id: number) { return (await apiClient.dele
 export async function changeSubtaskStatus(id: number, status: SubtaskStatus) { return (await apiClient.patch<Subtask>(`/subtasks/${id}/status`, { status })).data; }
 export async function deleteSubtask(id: number) { await apiClient.delete(`/subtasks/${id}`); }
 export async function getSubtaskHistory(id: number) { return (await apiClient.get<SubtaskHistoryEvent[]>(`/subtasks/${id}/history`)).data; }
-export async function updateUserRole(userId: string, role: UserRole) {
-  return (await apiClient.patch<User>(`/users/${userId}/role`, { role })).data;
+export async function updateUserRole(userId: string, roleId: number) {
+  return (await apiClient.patch<User>(`/users/${userId}/role`, { roleId })).data;
 }
 export function getCurrentUserId() {
   if (typeof window === "undefined") return undefined;

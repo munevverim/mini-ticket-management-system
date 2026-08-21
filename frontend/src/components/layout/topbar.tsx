@@ -199,7 +199,7 @@ export function Topbar({ onMenu, user, notifications, total, unread, onRead }: P
                 {user ? `${user.name} ${user.surname}` : "Yükleniyor..."}
               </span>
               <span className="block text-xs text-slate-500">
-                {user ? (roleLabels[user.role] ?? user.role) : ""}
+                {user ? (roleLabels[user.role.name] ?? user.role.name) : ""}
               </span>
             </span>
             <ChevronDown

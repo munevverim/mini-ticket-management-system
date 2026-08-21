@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderPlus, Plus, Tags } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useCurrentUser } from "@/features/users/current-user";
+import { hasPermission, useCurrentUser } from "@/features/users/current-user";
 import { createTicketCategory, createTicketSubcategory, getTicketCategories } from "../ticket-api";
 import { EmptyState, inputClass } from "./ticket-ui";
 import { getErrorMessage } from "@/lib/api-client";
@@ -17,7 +17,8 @@ export function TicketCategoryManagement() {
   const [categoryForm, setCategoryForm] = useState<FormState>(emptyForm);
   const [subcategoryForm, setSubcategoryForm] = useState<FormState>(emptyForm);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | "">("");
-  const categories = useQuery({ queryKey: ["ticket-categories"], queryFn: getTicketCategories, enabled: currentUser?.role === "ADMIN" });
+  const canManageCategories = hasPermission(currentUser, "TICKET_CATEGORY_MANAGE");
+  const categories = useQuery({ queryKey: ["ticket-categories"], queryFn: getTicketCategories, enabled: canManageCategories });
   const createCategory = useMutation({
     mutationFn: createTicketCategory,
     onSuccess: async () => { setCategoryForm(emptyForm); await queryClient.invalidateQueries({ queryKey: ["ticket-categories"] }); },
@@ -28,7 +29,7 @@ export function TicketCategoryManagement() {
   });
 
   if (userLoading) return <EmptyState>Kullanıcı bilgileri yükleniyor...</EmptyState>;
-  if (currentUser?.role !== "ADMIN") return <EmptyState>Bu sayfayı yalnızca ADMIN rolündeki kullanıcılar yönetebilir.</EmptyState>;
+  if (!canManageCategories) return <EmptyState>Bu sayfayı yönetme yetkiniz bulunmuyor.</EmptyState>;
 
   return <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
     <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
