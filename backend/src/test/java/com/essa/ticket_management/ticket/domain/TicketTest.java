@@ -65,4 +65,30 @@ class TicketTest {
         assertThrows(TicketReopenNotAllowedException.class,ticket::reopen);
         assertEquals(TicketStatus.OPEN,ticket.getStatus());
     }
+
+    @Test void openTicketDoesNotAllowSubtaskToStart(){
+        Ticket ticket=ticket();
+
+        assertThrows(SubtaskRequiresTicketInProgressException.class,
+                () -> ticket.ensureAllowsSubtaskTransition(SubtaskStatus.IN_PROGRESS, 10L, true));
+    }
+
+    @Test void subtaskMustBeAssignedBeforeItStarts(){
+        Ticket ticket=ticket();
+        ticket.assign(mock(User.class));
+        ticket.changeStatus(TicketStatus.IN_PROGRESS);
+
+        assertThrows(SubtaskAssignmentRequiredException.class,
+                () -> ticket.ensureAllowsSubtaskTransition(SubtaskStatus.IN_PROGRESS, 10L, false));
+        assertDoesNotThrow(() -> ticket.ensureAllowsSubtaskTransition(SubtaskStatus.IN_PROGRESS, 10L, true));
+    }
+
+    @Test void resolvedTicketDoesNotAllowSubtaskMutations(){
+        Ticket ticket=ticket();
+        ticket.assign(mock(User.class));
+        ticket.changeStatus(TicketStatus.IN_PROGRESS);
+        ticket.changeStatus(TicketStatus.RESOLVED);
+
+        assertThrows(SubtaskTicketNotEditableException.class, ticket::ensureSubtasksEditable);
+    }
 }

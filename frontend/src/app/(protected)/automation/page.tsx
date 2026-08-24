@@ -1,0 +1,2 @@
+import { PageHeading } from "@/features/tickets/components/ticket-ui"; import { AutomationRuleManagement } from "@/features/automation/automation-rule-management";
+export default function AutomationPage(){return <div className="mx-auto max-w-[1400px]"><PageHeading title="Otomasyon" description="Talep olayları gerçekleştiğinde otomatik olarak çalışacak kuralları yönetin"/><div className="mt-5"><AutomationRuleManagement/></div></div>}

@@ -16,4 +16,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     @Query("select u from User u where :permission member of u.role.permissions")
     List<User> findAllByRolePermission(Permission permission);
+
+    List<User> findAllByRole_Id(Long roleId);
 }

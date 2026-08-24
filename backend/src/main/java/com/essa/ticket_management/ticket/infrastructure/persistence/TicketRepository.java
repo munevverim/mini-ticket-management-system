@@ -1,6 +1,9 @@
 package com.essa.ticket_management.ticket.infrastructure.persistence;
 
 import com.essa.ticket_management.ticket.domain.Ticket;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.*;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
@@ -11,6 +14,14 @@ public interface TicketRepository extends JpaRepository<Ticket,Long>, JpaSpecifi
     @EntityGraph(attributePaths={"createdBy","assignees","category","subcategory"})
     @Query("select t from Ticket t where t.id=:id")
     Optional<Ticket> findDetailedById(Long id);
+
+    // The paginated list overrides JpaSpecificationExecutor's default findAll: without this,
+    // category/subcategory/createdBy are lazy and TicketMapper.toResponse touches all three per
+    // row, turning one page of results into an N+1 query storm (see assignees' @BatchSize below
+    // for why the assignees collection isn't joined here too — collection fetch + Pageable don't mix).
+    @EntityGraph(attributePaths={"createdBy","category","subcategory"})
+    @Override
+    Page<Ticket> findAll(Specification<Ticket> spec, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths={"createdBy","assignees","category","subcategory"})

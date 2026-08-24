@@ -30,14 +30,14 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         AuthResult result = authenticationService.login(request, clientIpResolver.resolve(httpRequest));
-        setRefreshCookie(httpResponse, refreshTokenCookies.issue(result.refreshToken(), request.rememberMe()));
+        setRefreshCookie(httpResponse, refreshTokenCookies.issue(result.refreshToken(), result.persistent()));
         return result.response();
     }
 
     @PostMapping("/refresh")
     public AuthResponse refresh(@CookieValue(value = "refreshToken", required = false) String refreshToken, HttpServletResponse httpResponse) {
         AuthResult result = authenticationService.refresh(refreshToken);
-        setRefreshCookie(httpResponse, refreshTokenCookies.issue(result.refreshToken(), true));
+        setRefreshCookie(httpResponse, refreshTokenCookies.issue(result.refreshToken(), result.persistent()));
         return result.response();
     }
 

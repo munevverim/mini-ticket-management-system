@@ -17,6 +17,7 @@ export const permissionLabels: Record<Permission, string> = {
   SLA_POLICY_MANAGE: "SLA politikalarını yönetme",
   SLA_CALENDAR_MANAGE: "SLA takvimlerini yönetme",
   TICKET_CATEGORY_MANAGE: "Kategorileri yönetme",
+  AUTOMATION_RULE_MANAGE: "Otomasyon kurallarını yönetme",
 };
 
 export const permissionGroups: { label: string; permissions: Permission[] }[] = [
@@ -25,4 +26,5 @@ export const permissionGroups: { label: string; permissions: Permission[] }[] = 
   { label: "Kullanıcılar ve roller", permissions: ["USER_VIEW", "USER_MANAGE_ROLE", "ROLE_MANAGE"] },
   { label: "Raporlama ve SLA", permissions: ["REPORT_VIEW", "SLA_VIEW", "SLA_POLICY_MANAGE", "SLA_CALENDAR_MANAGE"] },
   { label: "Diğer", permissions: ["TICKET_CATEGORY_MANAGE"] },
+  { label: "Otomasyon", permissions: ["AUTOMATION_RULE_MANAGE"] },
 ];

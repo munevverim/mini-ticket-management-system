@@ -41,6 +41,10 @@ public class Ticket extends BaseEntity {
     @JoinTable(name = "ticket_assignees",
             joinColumns = @JoinColumn(name = "ticket_id"),
             inverseJoinColumns = @JoinColumn(name = "user_id"))
+    // Fetch-joining a collection alongside a Pageable query forces Hibernate to paginate
+    // in memory, so a page of tickets still lazy-loads assignees one ticket at a time.
+    // @BatchSize turns that into one `where ticket_id in (...)` query per page instead of N.
+    @org.hibernate.annotations.BatchSize(size = 25)
     private Set<User> assignees = new LinkedHashSet<>();
 
     public Ticket(String title, String description, TicketPriority priority, TicketCategory category,
@@ -95,5 +99,23 @@ public class Ticket extends BaseEntity {
 
     public void ensureEditable() {
         if (status == TicketStatus.CLOSED) throw new TicketClosedException(getId());
+    }
+
+    public void ensureSubtasksEditable() {
+        if (status != TicketStatus.OPEN && status != TicketStatus.IN_PROGRESS) {
+            throw new SubtaskTicketNotEditableException(getId(), status);
+        }
+    }
+
+    public void ensureAllowsSubtaskTransition(SubtaskStatus target, Long subtaskId, boolean assigned) {
+        ensureSubtasksEditable();
+        if (target == SubtaskStatus.IN_PROGRESS || target == SubtaskStatus.COMPLETED) {
+            if (status != TicketStatus.IN_PROGRESS) {
+                throw new SubtaskRequiresTicketInProgressException(getId(), status);
+            }
+        }
+        if (target == SubtaskStatus.IN_PROGRESS && !assigned) {
+            throw new SubtaskAssignmentRequiredException(subtaskId);
+        }
     }
 }

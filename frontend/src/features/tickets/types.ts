@@ -8,7 +8,7 @@ export type Permission =
   | "SUBTASK_ASSIGN" | "SUBTASK_MANAGE_ANY"
   | "USER_VIEW" | "USER_MANAGE_ROLE"
   | "REPORT_VIEW" | "SLA_VIEW" | "SLA_POLICY_MANAGE" | "SLA_CALENDAR_MANAGE"
-  | "TICKET_CATEGORY_MANAGE" | "ROLE_MANAGE";
+  | "TICKET_CATEGORY_MANAGE" | "ROLE_MANAGE" | "AUTOMATION_RULE_MANAGE";
 
 export type TicketUser = { id: string; name: string; surname: string; email: string };
 export type TicketSubcategory = { id: number; code: string; name: string };

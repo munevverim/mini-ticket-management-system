@@ -63,7 +63,7 @@ public class AuthenticationService {
             log.warn("Login rejected. reason=invalid_credentials");
             throw new InvalidCredentialsException();
         }
-        AuthResult result = tokens(user, refreshTokenService.issue(user).value());
+        AuthResult result = tokens(user, refreshTokenService.issue(user, request.rememberMe()).value(), request.rememberMe());
         clearFailuresAfterCommit(email);
         log.info("User authenticated. userId={}, role={}", user.getId(), user.getRole().getName());
         return result;
@@ -73,7 +73,7 @@ public class AuthenticationService {
     public AuthResult refresh(String refreshToken) {
         var rotated = refreshTokenService.rotate(refreshToken);
         log.debug("Access token refreshed. userId={}", rotated.user().getId());
-        return tokens(rotated.user(), rotated.value());
+        return tokens(rotated.user(), rotated.value(), rotated.persistent());
     }
 
     public void logout(String accessToken, String refreshToken) {
@@ -96,9 +96,9 @@ public class AuthenticationService {
         log.info("User logged out. userId={}", claims.userId());
     }
 
-    private AuthResult tokens(User user, String refreshToken) {
+    private AuthResult tokens(User user, String refreshToken, boolean persistent) {
         TokenService.AccessToken access = tokenService.issueAccessToken(user);
-        return new AuthResult(new AuthResponse(access.value(), "Bearer", access.expiresInSeconds()), refreshToken);
+        return new AuthResult(new AuthResponse(access.value(), "Bearer", access.expiresInSeconds()), refreshToken, persistent);
     }
 
     private String normalizeEmail(String email) { return email.trim().toLowerCase(Locale.ROOT); }

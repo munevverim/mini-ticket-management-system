@@ -1,0 +1,56 @@
+{
+  "title": "Ticket Management - Dağıtık İzleme (Traces)",
+  "uid": "ticket-management-traces",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "tags": ["ticket-management", "traces", "tempo"],
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Tüm Trace'ler",
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "tempo", "uid": "Tempo" },
+      "targets": [
+        {
+          "query": "{resource.service.name=\"ticket-management\"}",
+          "queryType": "traceql",
+          "limit": 50,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Yavaş Trace'ler (200ms üzeri)",
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "tempo", "uid": "Tempo" },
+      "targets": [
+        {
+          "query": "{resource.service.name=\"ticket-management\" && duration > 200ms}",
+          "queryType": "traceql",
+          "limit": 20,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Hatalı Trace'ler",
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "tempo", "uid": "Tempo" },
+      "targets": [
+        {
+          "query": "{resource.service.name=\"ticket-management\" && status=error}",
+          "queryType": "traceql",
+          "limit": 20,
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

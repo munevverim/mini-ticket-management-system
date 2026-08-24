@@ -67,7 +67,7 @@ class SubtaskCommandServiceTest {
         assertSame(actor, saved.getCreatedBy());
         assertSame(response, result);
         verify(accessPolicy).requireCreate(ticket, actor);
-        verify(ticket).ensureEditable();
+        verify(ticket).ensureSubtasksEditable();
         verify(accessPolicy, never()).requireAssign(anyLong(), any());
     }
 

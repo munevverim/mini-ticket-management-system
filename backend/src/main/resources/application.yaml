@@ -66,6 +66,8 @@ app:
     monitoring:
       interval: ${SLA_MONITORING_INTERVAL:60000}
       batch-size: ${SLA_MONITORING_BATCH_SIZE:200}
+  automation:
+    interval: ${AUTOMATION_INTERVAL:2000}
 
 
 security:
@@ -107,6 +109,20 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACING_ENDPOINT:http://tempo:4318/v1/traces}
+  # spring-boot-starter-opentelemetry also auto-enables a push-based OTLP metrics exporter;
+  # metrics already flow via Prometheus scraping /actuator/prometheus, so this stays off.
+  otlp:
+    metrics:
+      export:
+        enabled: false
 
 springdoc:
   api-docs:
@@ -120,6 +136,17 @@ springdoc:
     persist-authorization: true
 
 logging:
+  structured:
+    format:
+      console: ${LOG_STRUCTURED_FORMAT:logstash}
+    json:
+      add:
+        service_name: ${spring.application.name}
+        environment: ${APP_ENVIRONMENT:local}
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.essa.ticket_management: ${LOG_LEVEL_APP:INFO}
+    # Each statement is logged with the request's trace_id (via Micrometer Tracing's MDC injection),
+    # so N+1 query patterns show up as a burst of SQL log lines sharing one trace_id in Loki/Explore.
+    org.hibernate.SQL: ${LOG_LEVEL_SQL:DEBUG}
+    org.hibernate.orm.jdbc.bind: ${LOG_LEVEL_SQL_BIND:TRACE}

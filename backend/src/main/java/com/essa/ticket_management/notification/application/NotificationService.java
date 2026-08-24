@@ -100,6 +100,10 @@ public class NotificationService {
         recipients.forEach(recipient -> publish(ticket, null, recipient, type, title, message));
     }
 
+    public void automationAlert(Ticket ticket, User recipient, String title, String message) {
+        publish(ticket, null, recipient, NotificationType.AUTOMATION_ALERT, title, message);
+    }
+
     private Set<User> recipients(Ticket ticket, User actor) {
         Set<User> result = new LinkedHashSet<>();
         if (ticket.getCreatedBy() != null && !ticket.getCreatedBy().getId().equals(actor.getId()))

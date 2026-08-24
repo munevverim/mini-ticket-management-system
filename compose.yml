@@ -78,6 +78,10 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM: ${RESEND_FROM:-TicketFlow <onboarding@resend.dev>}
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-local}
+      LOG_STRUCTURED_FORMAT: ${LOG_STRUCTURED_FORMAT:-logstash}
+      OTLP_TRACING_ENDPOINT: ${OTLP_TRACING_ENDPOINT:-http://tempo:4318/v1/traces}
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
     depends_on:
       postgres:
         condition: service_healthy
@@ -95,6 +99,11 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks: [ticket-network]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   frontend:
     build:
@@ -134,6 +143,58 @@ services:
     restart: unless-stopped
     networks: [ticket-network]
 
+  loki:
+    image: grafana/loki:3.7.0
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    ports:
+      - "127.0.0.1:${LOKI_PORT:-3100}:3100"
+    restart: unless-stopped
+    networks: [ticket-network]
+
+  # Loki's image ships only its own binary (no shell/wget/curl), so it can't run a
+  # CMD-SHELL healthcheck on itself. This one-shot sidecar polls /ready from outside
+  # instead, and grafana waits on it (service_completed_successfully) so it never
+  # queries the Loki datasource before Loki can actually answer.
+  loki-ready:
+    image: curlimages/curl:8.11.0
+    depends_on: [loki]
+    entrypoint: ["sh", "-c", "until curl -sf http://loki:3100/ready; do sleep 1; done"]
+    networks: [ticket-network]
+
+  tempo:
+    image: grafana/tempo:2.9.0
+    command: ["-config.file=/etc/tempo/tempo-config.yml"]
+    volumes:
+      - ./tempo/tempo-config.yml:/etc/tempo/tempo-config.yml:ro
+      - tempo_data:/var/tempo
+    ports:
+      - "127.0.0.1:${TEMPO_PORT:-3200}:3200"
+      - "127.0.0.1:${TEMPO_OTLP_GRPC_PORT:-4317}:4317"
+      - "127.0.0.1:${TEMPO_OTLP_HTTP_PORT:-4318}:4318"
+    restart: unless-stopped
+    networks: [ticket-network]
+
+  alloy:
+    image: grafana/alloy:v1.18.0
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    ports:
+      - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
+    depends_on:
+      - loki
+    restart: unless-stopped
+    networks: [ticket-network]
+
   grafana:
     image: grafana/grafana-oss:11.4.0
     environment:
@@ -146,7 +207,12 @@ services:
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
     depends_on:
-      - prometheus
+      prometheus:
+        condition: service_started
+      tempo:
+        condition: service_started
+      loki-ready:
+        condition: service_completed_successfully
     restart: unless-stopped
     networks: [ticket-network]
 
@@ -159,6 +225,12 @@ volumes:
     name: ticket-management-rabbitmq-data
   prometheus_data:
     name: ticket-management-prometheus-data
+  loki_data:
+    name: ticket-management-loki-data
+  tempo_data:
+    name: ticket-management-tempo-data
+  alloy_data:
+    name: ticket-management-alloy-data
   grafana_data:
     name: ticket-management-grafana-data
 

@@ -61,7 +61,7 @@ class AuthenticationServiceTest {
         User user = new User("Essa", "Verim", "essa@example.com", "hash", TestRoles.user());
         when(users.findByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("password123", "hash")).thenReturn(true);
-        when(refreshTokens.issue(user)).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh"));
+        when(refreshTokens.issue(user, false)).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh"));
         when(tokenService.issueAccessToken(user)).thenReturn(new TokenService.AccessToken("access", 900));
 
         AuthResult result = service.login(new LoginRequest(user.getEmail(), "password123", false), "127.0.0.1");

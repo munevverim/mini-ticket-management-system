@@ -34,11 +34,15 @@ public class RefreshSession extends BaseEntity {
     @Column(name = "replaced_by", length = 64)
     private String replacedBy;
 
-    public RefreshSession(User user, String tokenHash, UUID familyId, Instant expiresAt) {
+    @Column(name = "persistent", nullable = false)
+    private boolean persistent;
+
+    public RefreshSession(User user, String tokenHash, UUID familyId, Instant expiresAt, boolean persistent) {
         this.user = user;
         this.tokenHash = tokenHash;
         this.familyId = familyId;
         this.expiresAt = expiresAt;
+        this.persistent = persistent;
     }
 
     public boolean isExpired(Instant now) { return !expiresAt.isAfter(now); }

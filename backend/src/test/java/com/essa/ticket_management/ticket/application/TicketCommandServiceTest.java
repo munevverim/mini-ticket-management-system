@@ -28,6 +28,7 @@ class TicketCommandServiceTest {
     @Mock TicketHistoryService historyService; @Spy TicketAccessPolicy accessPolicy=new TicketAccessPolicy();
     @Mock TicketAssignmentHistoryService assignmentHistoryService;
     @Mock SubtaskRepository subtasks;
+    @Mock com.essa.ticket_management.automation.application.AutomationEventRecorder automationEvents;
     @InjectMocks TicketCommandService service;
     @Test void managerCanCreateAndAssignTicketAtomically(){
         User manager=mock(User.class), assignee=mock(User.class);

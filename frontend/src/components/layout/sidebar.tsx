@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CirclePlus, KeyRound, LayoutDashboard, LogOut, Settings, ShieldAlert, Tags, Ticket, UserRound, Users, X } from "lucide-react";
+import { BarChart3, CirclePlus, KeyRound, LayoutDashboard, LogOut, Settings, ShieldAlert, Tags, Ticket, UserRound, Users, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -24,6 +24,7 @@ const groups = [
     { href: "/sla", key: "slaTracking", icon: ShieldAlert },
     { href: "/categories", key: "categories", icon: Tags },
     { href: "/roles", key: "roles", icon: KeyRound },
+    { href: "/automation", key: "automation", icon: Workflow },
   ] },
   { label: { tr: "SİSTEM", en: "SYSTEM" }, items: [{ href: "/settings", key: "settings", icon: Settings }] },
   { label: { tr: "HESABIM", en: "ACCOUNT" }, items: [{ href: "/profile", key: "profile", icon: UserRound }] },
@@ -54,6 +55,7 @@ export function Sidebar({ open, onClose, user }: { open: boolean; onClose: () =>
             if (item.href === "/reports") return hasPermission(user, "REPORT_VIEW");
             if (item.href === "/sla") return hasPermission(user, "SLA_VIEW");
             if (item.href === "/roles") return hasPermission(user, "ROLE_MANAGE");
+            if (item.href === "/automation") return hasPermission(user, "AUTOMATION_RULE_MANAGE");
             return true;
           });
           if (!visibleItems.length) return null;

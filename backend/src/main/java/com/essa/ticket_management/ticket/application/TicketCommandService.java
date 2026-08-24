@@ -13,6 +13,8 @@ import com.essa.ticket_management.user.application.exception.UserNotFoundExcepti
 import com.essa.ticket_management.user.domain.*;
 import com.essa.ticket_management.user.infrastructure.persistence.UserRepository;
 import com.essa.ticket_management.notification.application.NotificationService;
+import com.essa.ticket_management.automation.application.AutomationEventRecorder;
+import com.essa.ticket_management.automation.domain.AutomationTriggerType;
 import com.essa.ticket_management.sla.application.SlaTrackingService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.*;
@@ -31,6 +33,7 @@ public class TicketCommandService {
     private final CurrentUserProvider currentUserProvider;
     private final TicketMapper mapper;
     private final NotificationService notificationService;
+    private final AutomationEventRecorder automationEvents;
     private final SlaTrackingService slaTrackingService;
     private final TicketCatalogService catalogService;
     private final TicketHistoryService historyService;
@@ -60,6 +63,7 @@ public class TicketCommandService {
         }
         notificationService.ticketCreated(ticket,actor);
         assignees.forEach(assignee -> notificationService.ticketAssigned(ticket,actor,assignee));
+        automationEvents.record(ticket, AutomationTriggerType.TICKET_CREATED, actor);
         log.info("Ticket created. ticketId={}, createdBy={}, priority={}", ticket.getId(), actor.getId(), ticket.getPriority());
         if (!assignees.isEmpty()) log.info("Ticket assigned during creation. ticketId={}, actorId={}, assigneeIds={}",
                 ticket.getId(), actor.getId(), assignees.stream().map(User::getId).toList());
@@ -78,6 +82,7 @@ public class TicketCommandService {
         String newValue = ticket.getTitle() + " | " + ticket.getPriority() + " | " + ticket.getCategory().getName() + " / " + ticket.getSubcategory().getName();
         historyService.record(ticket, actor, TicketHistoryEventType.UPDATED, oldValue, newValue);
         notificationService.ticketUpdated(ticket, actor);
+        automationEvents.record(ticket, AutomationTriggerType.TICKET_UPDATED, actor);
         log.info("Ticket updated. ticketId={}, actorId={}, priority={}", ticket.getId(), actor.getId(), ticket.getPriority());
         return mapper.toResponse(ticket);
     }
@@ -113,6 +118,7 @@ public class TicketCommandService {
         Set<User> addedAssignees = new LinkedHashSet<>(newAssignees);
         addedAssignees.removeIf(previousAssignees::contains);
         addedAssignees.forEach(assignee -> notificationService.ticketAssigned(ticket,actor,assignee));
+        automationEvents.record(ticket, AutomationTriggerType.TICKET_ASSIGNED, actor);
         log.info("Ticket assigned. ticketId={}, actorId={}, assigneeIds={}", ticket.getId(), actor.getId(),
                 newAssignees.stream().map(User::getId).toList());
         return mapper.toResponse(ticket);
@@ -137,6 +143,7 @@ public class TicketCommandService {
         historyService.record(ticket, actor, TicketHistoryEventType.STATUS_CHANGED, previousStatus.name(), request.status().name());
         slaTrackingService.recordStatusTransition(ticket, request.status(), actor);
         notificationService.ticketUpdated(ticket,actor);
+        automationEvents.record(ticket, AutomationTriggerType.TICKET_STATUS_CHANGED, actor);
         log.info("Ticket status changed. ticketId={}, actorId={}, from={}, to={}", ticket.getId(), actor.getId(), previousStatus, request.status());
         return mapper.toResponse(ticket);
     }
@@ -150,6 +157,7 @@ public class TicketCommandService {
         slaTrackingService.recordReopen(ticket, actor);
         historyService.recordReopen(ticket, actor, reason);
         notificationService.ticketReopened(ticket, actor, reason);
+        automationEvents.record(ticket, AutomationTriggerType.TICKET_REOPENED, actor);
         log.info("Ticket reopened. ticketId={}, actorId={}, reasonLength={}",
                 ticket.getId(), actor.getId(), reason.length());
         return mapper.toResponse(ticket);

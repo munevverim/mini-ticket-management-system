@@ -27,9 +27,11 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [showAllHistory, setShowAllHistory] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<{ id: number; message: string } | null>(null);
   const canManageAny = hasPermission(currentUser, "SUBTASK_MANAGE_ANY");
   const canAssignSubtask = hasPermission(currentUser, "SUBTASK_ASSIGN");
-  const canCreate = ticket.status !== "CLOSED" && !!currentUser && (canManageAny || ticket.assignees.some(a => a.id === currentUser.id));
+  const ticketSubtasksEditable = ticket.status === "OPEN" || ticket.status === "IN_PROGRESS";
+  const canCreate = ticketSubtasksEditable && !!currentUser && (canManageAny || ticket.assignees.some(a => a.id === currentUser.id));
   const queryKey = ["subtasks", String(ticket.id)];
   const subtasks = useQuery({ queryKey, queryFn: () => getSubtasks(ticket.id) });
   const history = useQuery({ queryKey: ["subtask-history", historyId], queryFn: () => getSubtaskHistory(historyId!), enabled: historyId !== null });
@@ -58,9 +60,12 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
       <div className="mt-4 space-y-3">
         {subtasks.isLoading && <p className="text-sm text-slate-400">Alt görevler yükleniyor...</p>}
         {subtasks.data?.map(item => {
-          const canChangeStatus = ticket.status !== "CLOSED" && !!currentUser && (canManageAny || currentUser.id === item.assignedTo?.id);
-          const canDelete = ticket.status !== "CLOSED" && !!currentUser && (canManageAny || currentUser.id === item.createdBy.id);
-          const canUpdate = ticket.status !== "CLOSED" && !!currentUser && (canManageAny || currentUser.id === item.createdBy.id || currentUser.id === item.assignedTo?.id);
+          const targetStatus = nextStatus(item.status);
+          const requiresTicketInProgress = (targetStatus === "IN_PROGRESS" || targetStatus === "COMPLETED") && ticket.status !== "IN_PROGRESS";
+          const requiresAssignee = targetStatus === "IN_PROGRESS" && !item.assignedTo;
+          const canChangeStatus = ticketSubtasksEditable && !!currentUser && (canManageAny || currentUser.id === item.assignedTo?.id);
+          const canDelete = ticketSubtasksEditable && !!currentUser && (canManageAny || currentUser.id === item.createdBy.id);
+          const canUpdate = ticketSubtasksEditable && !!currentUser && (canManageAny || currentUser.id === item.createdBy.id || currentUser.id === item.assignedTo?.id);
           return (
             <div key={item.id} className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-start gap-3">
@@ -81,12 +86,23 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
                 <div className="rounded-lg border border-slate-200 p-3">
                   <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                     <span className="rounded bg-slate-100 px-2 py-1">{statusLabels[item.status]}</span>
-                    {nextStatus(item.status) && <><ArrowRight size={14} /><span>{statusLabels[nextStatus(item.status)!]}</span></>}
+                    {targetStatus && <><ArrowRight size={14} /><span>{statusLabels[targetStatus]}</span></>}
                   </div>
                   {canChangeStatus && (
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {nextStatus(item.status) && (
-                        <button type="button" disabled={status.isPending} onClick={() => status.mutate({ id: item.id, value: nextStatus(item.status)! })} className="flex items-center gap-1.5 rounded bg-blue-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                      {targetStatus && (
+                        <button type="button" disabled={status.isPending} title={requiresTicketInProgress ? "Önce ana ticket'ı işleme alın" : requiresAssignee ? "Önce alt görevi bir kullanıcıya atayın" : undefined} onClick={() => {
+                          if (requiresTicketInProgress) {
+                            setStatusNotice({ id: item.id, message: "Alt görevin durumunu değiştirmek için önce ana task'ı İşlemde durumuna almalısınız." });
+                            return;
+                          }
+                          if (requiresAssignee) {
+                            setStatusNotice({ id: item.id, message: "Alt görevi işleme almadan önce bir kullanıcıya atamalısınız." });
+                            return;
+                          }
+                          setStatusNotice(null);
+                          status.mutate({ id: item.id, value: targetStatus });
+                        }} className={`flex items-center gap-1.5 rounded px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${requiresTicketInProgress || requiresAssignee ? "border border-amber-300 bg-amber-50 text-amber-700" : "bg-blue-600 text-white"}`}>
                           {item.status === "TODO" ? <PlayCircle size={15} /> : item.status === "IN_PROGRESS" ? <CheckCircle2 size={15} /> : <RotateCcw size={15} />}
                           {nextActionLabel(item.status)}
                         </button>
@@ -98,9 +114,13 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
                       )}
                     </div>
                   )}
+                  {canChangeStatus && requiresTicketInProgress && <p className="mt-2 text-xs text-amber-600">Önce ana ticket&apos;ı işleme alın.</p>}
+                  {canChangeStatus && !requiresTicketInProgress && requiresAssignee && <p className="mt-2 text-xs text-amber-600">Alt görevi başlatmadan önce bir sorumlu atayın.</p>}
+                  {statusNotice?.id === item.id && <p role="alert" className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{statusNotice.message}</p>}
+                  {status.isError && status.variables?.id === item.id && <p className="mt-2 text-xs text-red-600">{getErrorMessage(status.error, "Alt görev durumu değiştirilemedi.")}</p>}
                 </div>
                 {canAssignSubtask ? (
-                  <select value={item.assignedTo?.id ?? ""} disabled={ticket.status === "CLOSED" || assign.isPending || unassign.isPending} onChange={event => event.target.value ? assign.mutate({ id: item.id, userId: event.target.value }) : unassign.mutate(item.id)} className={inputClass}>
+                  <select value={item.assignedTo?.id ?? ""} disabled={!ticketSubtasksEditable || assign.isPending || unassign.isPending} onChange={event => event.target.value ? assign.mutate({ id: item.id, userId: event.target.value }) : unassign.mutate(item.id)} className={inputClass}>
                     <option value="">Atanmadı</option>
                     {users.map(user => <option key={user.id} value={user.id}>{user.name} {user.surname}</option>)}
                   </select>
@@ -132,6 +152,8 @@ export function SubtaskSection({ ticket, currentUser, users }: { ticket: Ticket;
         })}
         {!subtasks.isLoading && !subtasks.data?.length && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">Henüz alt görev eklenmedi.</p>}
       </div>
+
+      {!ticketSubtasksEditable && <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Çözülmüş veya kapatılmış ticket&apos;ların alt görevleri değiştirilemez.</p>}
 
       {canCreate && (
         <form onSubmit={event => { event.preventDefault(); if (title.trim()) create.mutate(); }} className="mt-5 border-t border-slate-100 pt-5">

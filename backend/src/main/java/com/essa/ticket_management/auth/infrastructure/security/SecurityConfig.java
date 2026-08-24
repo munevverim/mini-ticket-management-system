@@ -47,6 +47,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/sla/holiday-calendars/**").hasAuthority("PERM_SLA_CALENDAR_MANAGE")
                         .requestMatchers(HttpMethod.PATCH, "/api/users/*/role").hasAuthority("PERM_USER_MANAGE_ROLE")
                         .requestMatchers(HttpMethod.PATCH, "/api/tickets/*/assign").hasAuthority("PERM_TICKET_ASSIGN")
+                        .requestMatchers("/api/automation-rules/**").hasAuthority("PERM_AUTOMATION_RULE_MANAGE")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
@@ -58,7 +59,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(corsProperties.allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept-Language", "Idempotency-Key"));
-        configuration.setExposedHeaders(List.of("Retry-After"));
+        configuration.setExposedHeaders(List.of("Retry-After", "X-Request-ID"));
         configuration.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

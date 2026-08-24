@@ -26,8 +26,8 @@ public class RefreshTokenService {
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Transactional
-    public IssuedRefreshToken issue(User user) {
-        return create(user, UUID.randomUUID());
+    public IssuedRefreshToken issue(User user, boolean persistent) {
+        return create(user, UUID.randomUUID(), persistent);
     }
 
     @Transactional(noRollbackFor = RefreshTokenReuseException.class)
@@ -48,10 +48,10 @@ public class RefreshTokenService {
             throw new RefreshTokenExpiredException();
         }
 
-        IssuedRefreshToken next = create(current.getUser(), current.getFamilyId());
+        IssuedRefreshToken next = create(current.getUser(), current.getFamilyId(), current.isPersistent());
         current.revoke(now, hash(next.value()));
         log.debug("Refresh token rotated. userId={}, familyId={}", current.getUser().getId(), current.getFamilyId());
-        return new RotatedRefreshToken(current.getUser(), next.value());
+        return new RotatedRefreshToken(current.getUser(), next.value(), current.isPersistent());
     }
 
     @Transactional
@@ -65,12 +65,12 @@ public class RefreshTokenService {
         log.debug("Refresh token revoked. userId={}, familyId={}", expectedUserId, session.getFamilyId());
     }
 
-    private IssuedRefreshToken create(User user, UUID familyId) {
+    private IssuedRefreshToken create(User user, UUID familyId, boolean persistent) {
         byte[] bytes = new byte[48];
         secureRandom.nextBytes(bytes);
         String value = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         repository.save(new RefreshSession(user, hash(value), familyId,
-                Instant.now().plus(config.refreshTokenExpiration())));
+                Instant.now().plus(config.refreshTokenExpiration()), persistent));
         log.debug("Refresh token issued. userId={}, familyId={}", user.getId(), familyId);
         return new IssuedRefreshToken(value);
     }
@@ -95,5 +95,5 @@ public class RefreshTokenService {
     }
 
     public record IssuedRefreshToken(String value) {}
-    public record RotatedRefreshToken(User user, String value) {}
+    public record RotatedRefreshToken(User user, String value, boolean persistent) {}
 }

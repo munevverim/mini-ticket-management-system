@@ -24,7 +24,9 @@ import static com.essa.ticket_management.TestIds.id;
 class CommentCommandServiceTest {
     @Mock CommentRepository comments; @Mock TicketRepository tickets; @Mock CurrentUserProvider current;
     @Mock CommentMapper mapper; @Mock TicketAccessPolicy accessPolicy; @Mock TicketHistoryService historyService;
-    @Mock com.essa.ticket_management.notification.application.NotificationService notificationService; @InjectMocks CommentCommandService service;
+    @Mock com.essa.ticket_management.notification.application.NotificationService notificationService;
+    @Mock com.essa.ticket_management.automation.application.AutomationEventRecorder automationEvents;
+    @InjectMocks CommentCommandService service;
     @Test void createsCommentForAuthenticatedUser(){
         Ticket ticket=mock(Ticket.class); User user=mock(User.class); CommentResponse response=mock(CommentResponse.class);
         when(tickets.findDetailedById(1L)).thenReturn(Optional.of(ticket)); when(current.get()).thenReturn(user);

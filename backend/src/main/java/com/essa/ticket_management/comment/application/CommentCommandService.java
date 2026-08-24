@@ -5,6 +5,8 @@ import com.essa.ticket_management.comment.domain.Comment;
 import com.essa.ticket_management.comment.infrastructure.persistence.CommentRepository;
 import com.essa.ticket_management.comment.mapper.CommentMapper;
 import com.essa.ticket_management.notification.application.NotificationService;
+import com.essa.ticket_management.automation.application.AutomationEventRecorder;
+import com.essa.ticket_management.automation.domain.AutomationTriggerType;
 import com.essa.ticket_management.ticket.application.*;
 import com.essa.ticket_management.ticket.application.exception.TicketNotFoundException;
 import com.essa.ticket_management.ticket.infrastructure.persistence.TicketRepository;
@@ -21,6 +23,7 @@ public class CommentCommandService {
     private final CurrentUserProvider currentUserProvider; private final CommentMapper mapper;
     private final TicketAccessPolicy accessPolicy; private final NotificationService notificationService;
     private final TicketHistoryService historyService;
+    private final AutomationEventRecorder automationEvents;
     @Transactional
     public CommentResponse create(Long ticketId,CreateCommentRequest request){
         var ticket=tickets.findDetailedById(ticketId).orElseThrow(()->new TicketNotFoundException(ticketId));
@@ -29,6 +32,7 @@ public class CommentCommandService {
         historyService.record(ticket, actor, com.essa.ticket_management.ticket.domain.TicketHistoryEventType.COMMENT_ADDED,
                 null, request.message().trim());
         notificationService.commentAdded(ticket,actor);
+        automationEvents.record(ticket, AutomationTriggerType.COMMENT_ADDED, actor);
         log.info("Comment created. commentId={}, ticketId={}, actorId={}",comment.getId(),ticketId,actor.getId());
         return mapper.toResponse(comment);
     }

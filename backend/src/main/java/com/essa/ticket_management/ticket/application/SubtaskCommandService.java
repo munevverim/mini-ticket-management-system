@@ -39,7 +39,7 @@ public class SubtaskCommandService {
         User actor = currentUserProvider.get();
 
         accessPolicy.requireCreate(ticket, actor);
-        ticket.ensureEditable();
+        ticket.ensureSubtasksEditable();
 
         User assignee = resolveAssignee(ticket, actor, request);
         Subtask subtask = subtasks.save(new Subtask(
@@ -60,7 +60,7 @@ public class SubtaskCommandService {
         Subtask subtask = findForUpdate(subtaskId);
         User actor = currentUserProvider.get();
         accessPolicy.requireUpdate(subtask, actor);
-        subtask.getTicket().ensureEditable();
+        lockTicket(subtask).ensureSubtasksEditable();
         String oldValue = subtask.getTitle() + " | " + nullToEmpty(subtask.getDescription());
         subtask.update(request.title().trim(), trimToNull(request.description()));
         historyService.record(subtask, actor, SubtaskHistoryEventType.UPDATED, oldValue,
@@ -73,7 +73,7 @@ public class SubtaskCommandService {
         Subtask subtask = findForUpdate(subtaskId);
         User actor = currentUserProvider.get();
         accessPolicy.requireAssign(subtask.getTicket().getId(), actor);
-        subtask.getTicket().ensureEditable();
+        lockTicket(subtask).ensureSubtasksEditable();
         User previous = subtask.getAssignedTo();
         User assignee = users.findById(request.userId()).orElseThrow(() -> new UserNotFoundException(request.userId()));
         subtask.assignTo(assignee);
@@ -87,7 +87,7 @@ public class SubtaskCommandService {
         Subtask subtask = findForUpdate(subtaskId);
         User actor = currentUserProvider.get();
         accessPolicy.requireAssign(subtask.getTicket().getId(), actor);
-        subtask.getTicket().ensureEditable();
+        lockTicket(subtask).ensureSubtasksEditable();
         String previous = userName(subtask.getAssignedTo());
         subtask.unassign();
         historyService.record(subtask, actor, SubtaskHistoryEventType.UNASSIGNED, previous, null);
@@ -99,7 +99,8 @@ public class SubtaskCommandService {
         Subtask subtask = findForUpdate(subtaskId);
         User actor = currentUserProvider.get();
         accessPolicy.requireStatusChange(subtask, actor);
-        subtask.getTicket().ensureEditable();
+        Ticket ticket = lockTicket(subtask);
+        ticket.ensureAllowsSubtaskTransition(request.status(), subtask.getId(), subtask.getAssignedTo() != null);
         SubtaskStatus previous = subtask.getStatus();
         subtask.changeStatus(request.status(), clock.instant());
         historyService.recordStatusChange(subtask, actor, previous);
@@ -113,7 +114,7 @@ public class SubtaskCommandService {
         Subtask subtask = findForUpdate(subtaskId);
         User actor = currentUserProvider.get();
         accessPolicy.requireDelete(subtask, actor);
-        subtask.getTicket().ensureEditable();
+        lockTicket(subtask).ensureSubtasksEditable();
         historyService.record(subtask, actor, SubtaskHistoryEventType.DELETED, subtask.getTitle(), null);
         subtasks.delete(subtask);
     }
@@ -134,6 +135,12 @@ public class SubtaskCommandService {
 
     private Subtask findForUpdate(Long id) {
         return subtasks.findDetailedByIdForUpdate(id).orElseThrow(() -> new SubtaskNotFoundException(id));
+    }
+
+    private Ticket lockTicket(Subtask subtask) {
+        Long ticketId = subtask.getTicket().getId();
+        return tickets.findDetailedByIdForUpdate(ticketId)
+                .orElseThrow(() -> new TicketNotFoundException(ticketId));
     }
 
     private String userName(User user) {
